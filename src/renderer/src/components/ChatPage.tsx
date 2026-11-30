@@ -265,13 +265,36 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
   }, [finishThinking])
 
   useEffect(() => window.ackem.onReplyEvent?.((event) => {
-    if (event.sessionId !== activeSessionId || event.turnId !== replyCursorRef.current.turnId) return
-    const index = streamingAssistantIndexRef.current
+    if (event.sessionId !== activeSessionId) return
+    const cursor = replyCursorRef.current
+    // 组件重挂（例如切页/主题刷新）后 cursor 会被重置；
+    // 此时允许用事件自带的 turnId 重新对齐，否则整轮回复会被静默丢弃。
+    if (cursor.turnId && event.turnId !== cursor.turnId) return
+    if (!cursor.turnId) replyCursorRef.current = { ...cursor, turnId: event.turnId }
+
     setRows(prev => {
+      let index = streamingAssistantIndexRef.current
+      const target = index === null ? undefined : prev[index]
+      if (target?.kind !== 'message' || target.role !== 'assistant') {
+        const found = prev.findIndex(
+          item => item.kind === 'message' && item.role === 'assistant' && item.turnId === event.turnId
+        )
+        index = found >= 0 ? found : null
+      }
+      // 连历史行都找不到时补一条，宁可多一条空行也不要把回复丢掉
+      if (index === null) {
+        prev = [...prev, {
+          kind: 'message', role: 'assistant', content: '',
+          createdAt: Date.now(), turnId: event.turnId, replyId: event.replyId
+        } as ChatRow]
+        index = prev.length - 1
+      }
+      streamingAssistantIndexRef.current = index
+
       const applied = applyReplyEvent(prev, index, replyCursorRef.current, event)
       if (applied.cursor === replyCursorRef.current) return prev
       replyCursorRef.current = applied.cursor
-      const row = index === null ? undefined : applied.rows[index]
+      const row = applied.rows[index]
       if (row?.kind === 'message') streamBuf.current = row.content
       return applied.rows
     })
@@ -407,6 +430,8 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
     void window.ackem?.ensureLayout()
     turnRef.current = 0
     void window.ackem?.loadChatHistory(agentHistoryOpts).then((history: unknown[]) => {
+      // 历史回填若晚于发送，会把刚建立的流式行冲掉，这里直接放弃这次覆盖
+      if (streamingAssistantIndexRef.current !== null) return
       if (!history?.length) {
         setRows([])
         return
@@ -835,6 +860,18 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
         setRows((prev) => updateAssistantRow(prev, index, { generationState: 'stopped' }))
       }
       clearStreamingAssistantIndex()
+      // 兜底：整轮结束仍没有正文时给一条明确提示，不留空白气泡
+      setRows(prev => {
+        const last = prev[prev.length - 1]
+        if (last?.kind === 'message' && last.role === 'assistant' && !last.content.trim() && !last.generationState) {
+          return [...prev.slice(0, -1), {
+            ...last,
+            content: '（这一轮没有收到内容，请重试；如果反复出现，检查模型配置）',
+            generationState: 'error' as const
+          }]
+        }
+        return prev
+      })
       setStreamStarted(false)
       setStopping(false)
       setBusy(false)
