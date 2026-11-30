@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
 import ReactMarkdown from 'react-markdown'
+import 'katex/dist/katex.min.css'
 import { getPipeline } from '../core/pipeline'
 import { preprocess } from '../core/preprocess'
+import { uniqueSlugger } from '../core/slug'
 import { buildComponents } from './components'
 import type { MarkdownFeatures, MarkdownOptions } from '../types'
 import '../styles/markdown.css'
@@ -11,6 +13,37 @@ type Props = MarkdownOptions & {
   className?: string
   /** 聊天气泡：仅影响预处理，不再隐藏分隔线 */
   chat?: boolean
+}
+
+type Heading = { id: string; text: string; level: number }
+
+/** 从源码抽取标题，供大纲导航使用；与 rehypeHeadingIds 共用 slug 规则。 */
+function collectHeadings(source: string): Heading[] {
+  const slug = uniqueSlugger()
+  const out: Heading[] = []
+  let inFence = false
+
+  for (const raw of source.split('\n')) {
+    const line = raw.trim()
+    if (line.startsWith('```')) {
+      inFence = !inFence
+      continue
+    }
+    if (inFence) continue
+
+    const matched = line.match(/^(#{1,3})\s+(.+)$/)
+    if (!matched) continue
+
+    const text = matched[2]
+      .replace(/`([^`]*)`/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/[*_~]/g, '')
+      .trim()
+    if (!text) continue
+    out.push({ id: slug(text), text, level: matched[1].length })
+  }
+
+  return out
 }
 
 export function MarkdownContent({
@@ -32,8 +65,36 @@ export function MarkdownContent({
 
   const resolved = useMemo(() => buildComponents(components), [components])
 
+  // 大纲只在长文出现，且默认收起，避免短消息里抢注意力
+  const outline = useMemo(() => {
+    if (streaming) return []
+    const headings = collectHeadings(text)
+    return headings.length >= 3 && text.length > 400 ? headings : []
+  }, [text, streaming])
+
   return (
     <div className={['md-root', className].filter(Boolean).join(' ')}>
+      {outline.length > 0 ? (
+        <details className="md-outline">
+          <summary>本文 {outline.length} 节</summary>
+          <ol>
+            {outline.map((heading) => (
+              <li key={heading.id} className={`md-outline-l${heading.level}`}>
+                <a
+                  href={`#${heading.id}`}
+                  onClick={(event) => {
+                    event.preventDefault()
+                    document.getElementById(heading.id)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+                  }}
+                >
+                  {heading.text}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </details>
+      ) : null}
+
       <ReactMarkdown
         remarkPlugins={pipeline.remarkPlugins}
         rehypePlugins={pipeline.rehypePlugins}

@@ -15,6 +15,9 @@
   --md-surface-inset: var(--md-surface-inset-override, var(--color-surface-inset, #f1f1f1));
   --md-line: var(--md-line-override, var(--color-line, #d4d4d4));
   --md-accent: var(--md-accent-override, var(--color-accent, #2e6896));
+  --md-success: var(--md-success-override, var(--color-success, #206346));
+  --md-warning: var(--md-warning-override, var(--color-warning, #805619));
+  --md-danger: var(--md-danger-override, var(--color-danger, #a92e39));
   --md-radius-s: var(--md-radius-s-override, var(--radius-small, 5px));
   --md-radius-m: var(--md-radius-m-override, var(--radius-medium, 9px));
   --md-size-body: var(--md-size-override, 15px);
@@ -290,4 +293,196 @@
 
 .md-root ::selection {
   background: color-mix(in srgb, var(--md-accent) 28%, transparent);
+}
+
+/* ── 折叠块 ── */
+.md-root details {
+  margin: 0.75em 0;
+  padding: 0.3em 0.7em;
+  border: 1px solid var(--md-line);
+  border-radius: var(--md-radius-s);
+  background: var(--md-surface-raised);
+}
+
+.md-root details > summary {
+  padding: 0.25em 0;
+  color: var(--md-ink-muted);
+  font-size: 0.95em;
+  cursor: pointer;
+}
+
+.md-root details[open] > summary {
+  margin-bottom: 0.35em;
+  border-bottom: 1px solid var(--md-line);
+}
+
+/* ── 状态徽章 ── */
+.md-root .md-badge {
+  display: inline-block;
+  padding: 0.05em 0.55em;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.85em;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.md-root .md-badge--ok {
+  color: var(--md-success);
+  background: color-mix(in srgb, var(--md-success) 14%, transparent);
+  border-color: color-mix(in srgb, var(--md-success) 34%, transparent);
+}
+
+.md-root .md-badge--warn {
+  color: var(--md-warning);
+  background: color-mix(in srgb, var(--md-warning) 14%, transparent);
+  border-color: color-mix(in srgb, var(--md-warning) 34%, transparent);
+}
+
+.md-root .md-badge--bad {
+  color: var(--md-danger);
+  background: color-mix(in srgb, var(--md-danger) 14%, transparent);
+  border-color: color-mix(in srgb, var(--md-danger) 34%, transparent);
+}
+
+.md-root .md-badge--info {
+  color: var(--md-accent);
+  background: color-mix(in srgb, var(--md-accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--md-accent) 34%, transparent);
+}
+
+/* ── 大纲导航（长文才出现，默认收起） ── */
+.md-root .md-outline {
+  margin: 0 0 0.85em;
+  padding: 0.3em 0.7em;
+  border: 1px solid var(--md-line);
+  border-radius: var(--md-radius-s);
+  background: var(--md-surface-raised);
+  font-size: 0.92em;
+}
+
+.md-root .md-outline > summary {
+  color: var(--md-ink-muted);
+  cursor: pointer;
+}
+
+.md-root .md-outline ol {
+  margin: 0.4em 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.md-root .md-outline li {
+  padding: 0.1em 0;
+}
+
+.md-root .md-outline-l2 {
+  padding-left: 0.9em;
+}
+
+.md-root .md-outline-l3 {
+  padding-left: 1.8em;
+}
+
+.md-root .md-outline a {
+  color: var(--md-ink);
+  text-decoration: none;
+}
+
+.md-root .md-outline a:hover {
+  color: var(--md-accent);
+}
+
+/* ── 任务列表（只读） ── */
+.md-root li.task-list-item {
+  margin-left: -1.1em;
+  list-style: none;
+}
+
+.md-root li.task-list-item input[type='checkbox'] {
+  margin-right: 0.45em;
+  vertical-align: middle;
+  accent-color: var(--md-accent);
+}
+
+/* ── 文件树 ── */
+.md-root .md-tree {
+  display: block;
+  white-space: pre;
+  font-family: var(--md-font-mono);
+}
+
+/* ── 图片：占位、点击加载、灯箱 ── */
+.md-root .md-image-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.15em 0.6em;
+  border: 1px dashed var(--md-line);
+  border-radius: var(--md-radius-s);
+  background: transparent;
+  color: var(--md-ink-muted);
+  font-size: 0.9em;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.md-root .md-image-pending:hover {
+  border-color: var(--md-accent);
+  color: var(--md-ink);
+}
+
+.md-root .md-image {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.md-root .md-image img {
+  max-width: 100%;
+  border: 1px solid var(--md-line);
+  border-radius: var(--md-radius-s);
+}
+
+.md-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.82);
+}
+
+.md-lightbox img {
+  max-width: 92vw;
+  max-height: 88vh;
+  cursor: zoom-out;
+  transition: transform 120ms ease-out;
+}
+
+.md-lightbox-hint {
+  position: absolute;
+  bottom: 1.2rem;
+  color: #ffffff;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+/* 围栏里没有语言标记时仍走 inline 组件，这里抹掉行内样式 */
+.md-root .md-pre pre code.md-inline-code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: inherit;
+}
+
+/* 块级公式：居中且可横向滚动 */
+.md-root .katex-display {
+  padding: 0.2em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
 }

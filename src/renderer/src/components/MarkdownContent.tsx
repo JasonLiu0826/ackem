@@ -20,7 +20,10 @@ export function MarkdownContent(props: Props): JSX.Element {
   const host = useAckemMarkdownHost()
   return (
     <MarkdownProvider host={host}>
-      <MarkdownContentBase {...props} features={{ filePaths: true, ...props.features }} />
+      <MarkdownContentBase
+        {...props}
+        features={{ filePaths: true, details: true, math: true, ...props.features }}
+      />
     </MarkdownProvider>
   )
 }

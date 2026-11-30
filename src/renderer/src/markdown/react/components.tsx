@@ -1,8 +1,27 @@
-import { useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { Components } from 'react-markdown'
 import { useMarkdownHost } from './MarkdownProvider'
 
 type BasicProps = { children?: ReactNode; className?: string; node?: unknown }
+
+function textOf(children: ReactNode): string {
+  if (children === null || children === undefined || typeof children === 'boolean') return ''
+  if (typeof children === 'string' || typeof children === 'number') return String(children)
+  if (Array.isArray(children)) return children.map(textOf).join('')
+  if (typeof children === 'object' && 'props' in (children as never)) {
+    return textOf((children as { props?: { children?: ReactNode } }).props?.children)
+  }
+  return ''
+}
+
+function domainOf(src: string): string {
+  try {
+    return new URL(src).host
+  } catch {
+    return ''
+  }
+}
 
 function MdLink(props: BasicProps & Record<string, unknown>): JSX.Element {
   const host = useMarkdownHost()
@@ -69,10 +88,13 @@ function MdPre(props: BasicProps): JSX.Element {
 }
 
 function MdCode(props: BasicProps): JSX.Element {
-  // 围栏代码会给 language-*；行内代码没有
-  if (props.className?.includes('language-')) {
-    return <code className={props.className}>{props.children as ReactNode}</code>
-  }
+  const text = textOf(props.children)
+  const isFenced = props.className?.includes('language-') === true
+  const isTree =
+    props.className?.includes('language-tree') === true || /(^|\n)\s*[├└]──/.test(text)
+
+  if (isTree) return <code className="md-tree">{props.children as ReactNode}</code>
+  if (isFenced) return <code className={props.className}>{props.children as ReactNode}</code>
   return <code className="md-inline-code">{props.children as ReactNode}</code>
 }
 
@@ -85,13 +107,80 @@ function MdTable(props: BasicProps): JSX.Element {
   )
 }
 
-function MdImage(props: BasicProps & { alt?: string; src?: string }): JSX.Element {
-  // 一期先占位，不自动加载远程图片；二期的点击加载与灯箱接这里
-  const label = props.alt || props.src || ''
+function MdImage(props: BasicProps & { alt?: string; src?: string }): JSX.Element | null {
+  const host = useMarkdownHost()
+  const src = props.src
+  const alt = props.alt ?? ''
+  const remote = typeof src === 'string' && /^https?:\/\//i.test(src)
+
+  const [loaded, setLoaded] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [scale, setScale] = useState(1)
+
+  useEffect(() => {
+    if (!remote || !src) return
+    if (host.allowRemoteImage?.(src)) setLoaded(true)
+  }, [remote, src, host])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
+  if (!src) return null
+
+  if (!remote) {
+    return (
+      <a
+        href="#"
+        className="md-image-pending"
+        onClick={(event) => {
+          event.preventDefault()
+          host.onFileClick?.(src)
+        }}
+      >
+        [图片] {alt || src}
+      </a>
+    )
+  }
+
+  // 默认不加载远程图：点击才发起请求，避免泄漏浏览行为
+  if (!loaded) {
+    return (
+      <button type="button" className="md-image-pending" onClick={() => setLoaded(true)}>
+        🖼 {domainOf(src)} · 点击加载
+      </button>
+    )
+  }
+
   return (
-    <span className="md-image-pending" title={props.src ?? ''}>
-      [图片] {label}
-    </span>
+    <>
+      <button type="button" className="md-image" onClick={() => setOpen(true)} aria-label={alt || '放大图片'}>
+        <img src={src} alt={alt} loading="lazy" />
+      </button>
+      {open && typeof document !== 'undefined'
+        ? createPortal(
+            <div className="md-lightbox" role="dialog" aria-modal="true" onClick={() => setOpen(false)}>
+              <img
+                src={src}
+                alt={alt}
+                style={{ transform: `scale(${scale})` }}
+                onClick={(event) => event.stopPropagation()}
+                onWheel={(event) => {
+                  event.preventDefault()
+                  setScale((current) => Math.min(3, Math.max(0.5, current - event.deltaY * 0.001)))
+                }}
+              />
+              <span className="md-lightbox-hint">滚轮缩放 · Esc 关闭</span>
+            </div>,
+            document.body
+          )
+        : null}
+    </>
   )
 }
 
