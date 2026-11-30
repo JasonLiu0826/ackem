@@ -10,13 +10,14 @@ import type { Element, ElementContent, Root, Text } from 'hast'
  * 只处理表格单元格里"整格就是标记"的情况，正文里的 emoji 原样保留。
  */
 
-type Badge = { status: 'ok' | 'warn' | 'bad' | 'info'; label: string }
+type Badge = { status: 'ok' | 'warn' | 'bad' | 'info' | 'progress'; label: string }
 
 const TOKENS: Record<string, Badge> = {
   '[ok]': { status: 'ok', label: '正常' },
   '[warn]': { status: 'warn', label: '注意' },
   '[bad]': { status: 'bad', label: '失败' },
-  '[info]': { status: 'info', label: '进行中' }
+  '[info]': { status: 'info', label: '提示' },
+  '[progress]': { status: 'progress', label: '进行中' }
 }
 
 const EMOJI: Record<string, string> = {
@@ -24,7 +25,7 @@ const EMOJI: Record<string, string> = {
   '⚠️': '[warn]',
   '⚠': '[warn]',
   '❌': '[bad]',
-  '⏳': '[info]'
+  '⏳': '[progress]'
 }
 
 const CELL_TAGS = new Set(['td', 'th'])

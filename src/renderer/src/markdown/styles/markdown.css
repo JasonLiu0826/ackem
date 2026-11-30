@@ -235,7 +235,8 @@
 }
 
 .md-root table {
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
   font-size: 0.95em;
 }
@@ -246,6 +247,9 @@
   border-bottom: 1px solid var(--md-line);
   text-align: left;
   vertical-align: top;
+  /* 单元格不再强制断词：超长内容让表格变宽，由外层横向滚动，而不是压成多行 */
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .md-root thead th {
@@ -346,6 +350,12 @@
 }
 
 .md-root .md-badge--info {
+  color: var(--md-ink-muted);
+  background: color-mix(in srgb, var(--md-ink-muted) 12%, transparent);
+  border-color: color-mix(in srgb, var(--md-ink-muted) 30%, transparent);
+}
+
+.md-root .md-badge--progress {
   color: var(--md-accent);
   background: color-mix(in srgb, var(--md-accent) 14%, transparent);
   border-color: color-mix(in srgb, var(--md-accent) 34%, transparent);

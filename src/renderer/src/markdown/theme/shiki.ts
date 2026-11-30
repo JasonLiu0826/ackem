@@ -100,8 +100,14 @@ let highlighterPromise: Promise<Highlighter> | null = null
 
 export function loadHighlighter(): Promise<Highlighter> {
   if (!highlighterPromise) {
-    highlighterPromise = import('shiki').then(({ createHighlighter }) =>
-      createHighlighter({ themes: [coldTheme], langs: MD_CODE_LANGS })
+    highlighterPromise = import('shiki').then(({ createHighlighter, createJavaScriptRegexEngine }) =>
+      createHighlighter({
+        themes: [coldTheme],
+        langs: MD_CODE_LANGS,
+        // 默认的 Oniguruma 引擎依赖 WASM，在 Electron 渲染进程里加载会失败，
+        // 失败又被上层静默降级成纯文本，表现就是"代码完全没有颜色"。
+        engine: createJavaScriptRegexEngine()
+      })
     )
   }
   return highlighterPromise

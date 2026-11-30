@@ -102,7 +102,9 @@ export function buildChatSendOptimisticRows(
     ...nextCore,
     { kind: 'message', role: 'assistant', content: '', createdAt: Date.now() }
   ]
-  const recentMessages = nextCore
+  // recentMessages 只是"本轮之前"的历史：当前这句由 userText 单独传，
+  // 若把刚追加的 user 行也算进来，模型会收到一模一样的两条用户消息。
+  const recentMessages = rows
     .filter((m): m is Extract<ChatRow, { kind: 'message' }> => m.kind === 'message')
     .slice(-recentLimit)
     .filter(m => m.origin !== 'companionship')

@@ -17,8 +17,14 @@ const PIPE_ROW = /^\s*\|.+\|\s*$/
 function textOf(children: ElementContent[]): string | null {
   let text = ''
   for (const child of children) {
-    if (child.type !== 'text') return null
-    text += child.value
+    if (child.type === 'text') {
+      text += child.value
+    } else if (child.type === 'element' && child.tagName === 'br') {
+      // 软换行插件会把段落内的换行转成 <br>，这里还原成换行再判断表格
+      text += '\n'
+    } else {
+      return null
+    }
   }
   return text
 }

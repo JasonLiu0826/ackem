@@ -278,7 +278,14 @@ export function assembleMessages(args: BuildContextArgs): ChatMessage[] {
     ? `\n\n【你刚才说的最后一句】「${lastAssistant.content.trim().slice(0, 120)}」\n他现在这句话很可能就是在接这一句。先接住，再往下说。`
     : ''
   const msgs: ChatMessage[] = [{ role: 'system', content: system + tailHint }]
-  for (const m of recentMessages.slice(-20)) {
+  const history = recentMessages.slice(-20)
+  // 防御：个别调用方会把"本轮用户消息"也塞进 recentMessages，
+  // 这里与末尾的 userText 去重，避免模型收到两条一模一样的用户输入。
+  const last = history[history.length - 1]
+  if (last && last.role === 'user' && last.content.trim() === userText.trim()) {
+    history.pop()
+  }
+  for (const m of history) {
     msgs.push({ role: m.role, content: m.content })
   }
   // 带图时走多模态：text + image_url 片段数组，模型才能真正"看"到图

@@ -66,9 +66,33 @@ function MdLink(props: BasicProps & Record<string, unknown>): JSX.Element {
   )
 }
 
-function MdPre(props: BasicProps): JSX.Element {
+type HastLike = {
+  children?: Array<{
+    tagName?: string
+    properties?: Record<string, unknown>
+    children?: Array<{ value?: string }>
+  }>
+}
+
+/** 从 pre 节点里认出 ```mermaid，交由图组件渲染，不再套代码框和复制按钮 */
+function mermaidSource(node: unknown): string | null {
+  const pre = node as HastLike | undefined
+  const code = pre?.children?.find((child) => child.tagName === 'code')
+  if (!code) return null
+  const className = code.properties?.className
+  const classes = Array.isArray(className) ? className.map(String) : []
+  if (!classes.includes('language-mermaid')) return null
+  return (code.children ?? []).map((child) => child.value ?? '').join('')
+}
+
+function MdPre(props: BasicProps & { streaming?: boolean }): JSX.Element {
   const ref = useRef<HTMLPreElement>(null)
   const host = useMarkdownHost()
+
+  const mermaid = mermaidSource(props.node)
+  if (mermaid && !props.streaming) {
+    return <MdMermaid code={mermaid.replace(/\n$/, '')} />
+  }
 
   const copy = (): void => {
     const text = ref.current?.textContent ?? ''
@@ -136,11 +160,6 @@ function MdCode(props: BasicProps & { streaming?: boolean }): JSX.Element {
     props.className?.includes('language-tree') === true || /(^|\n)\s*[├└]──/.test(text)
 
   if (isTree) return <code className="md-tree">{props.children as ReactNode}</code>
-
-  // 图表是异步重活：流式期间先显示源码，消息结束后再画
-  if (lang === 'mermaid' && !props.streaming) {
-    return <MdMermaid code={text.replace(/\n$/, '')} />
-  }
 
   if (isFenced && lang && !props.streaming) {
     return (
@@ -246,7 +265,7 @@ function MdImage(props: BasicProps & { alt?: string; src?: string }): JSX.Elemen
 export function buildComponents(overrides?: Partial<Components>, streaming = false): Components {
   return {
     a: MdLink as Components['a'],
-    pre: MdPre as Components['pre'],
+    pre: ((props: BasicProps) => <MdPre {...props} streaming={streaming} />) as Components['pre'],
     code: ((props: BasicProps) => <MdCode {...props} streaming={streaming} />) as Components['code'],
     table: MdTable as Components['table'],
     img: MdImage as Components['img'],

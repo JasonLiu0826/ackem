@@ -10,6 +10,7 @@ import { rehypeFilePaths } from './plugins/rehypeFilePaths'
 import { rehypeHeadingIds } from './plugins/rehypeHeadingIds'
 import { rehypeKvTable } from './plugins/rehypeKvTable'
 import { remarkMathGuard } from './plugins/remarkMathGuard'
+import { remarkSoftBreaks } from './plugins/remarkSoftBreaks'
 import { defaultFeatures, type MarkdownFeatures } from '../types'
 
 export type PipelineMode = 'streaming' | 'full'
@@ -45,7 +46,7 @@ export function getPipeline(mode: PipelineMode, features?: MarkdownFeatures): Pi
 
   const full = mode === 'full'
 
-  const remarkPlugins: RemarkPlugins = [remarkGfm]
+  const remarkPlugins: RemarkPlugins = [remarkGfm, remarkSoftBreaks as RemarkPlugins[number]]
   if (full && resolved.math) {
     remarkPlugins.push(remarkMath as RemarkPlugins[number])
     remarkPlugins.push(remarkMathGuard as RemarkPlugins[number])

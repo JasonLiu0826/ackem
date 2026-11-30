@@ -17,6 +17,17 @@ type Props = MarkdownOptions & {
 
 type Heading = { id: string; text: string; level: number }
 
+/** 找到最近的可滚动祖先，避免 scrollIntoView 连页面一起滚 */
+function scrollParentOf(element: HTMLElement | null): HTMLElement | null {
+  let current = element?.parentElement ?? null
+  while (current) {
+    const style = getComputedStyle(current)
+    if (/(auto|scroll)/.test(style.overflowY)) return current
+    current = current.parentElement
+  }
+  return null
+}
+
 /** 从源码抽取标题，供大纲导航使用；与 rehypeHeadingIds 共用 slug 规则。 */
 function collectHeadings(source: string): Heading[] {
   const slug = uniqueSlugger()
@@ -87,7 +98,19 @@ export function MarkdownContent({
                   href={`#${heading.id}`}
                   onClick={(event) => {
                     event.preventDefault()
-                    document.getElementById(heading.id)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+                    const target = document.getElementById(heading.id)
+                    if (!target) return
+                    const container = scrollParentOf(target)
+                    if (!container) {
+                      target.scrollIntoView({ block: 'start' })
+                      return
+                    }
+                    // 只滚正文容器，不动外层页面
+                    const top =
+                      target.getBoundingClientRect().top -
+                      container.getBoundingClientRect().top +
+                      container.scrollTop
+                    container.scrollTo({ top, behavior: 'smooth' })
                   }}
                 >
                   {heading.text}
