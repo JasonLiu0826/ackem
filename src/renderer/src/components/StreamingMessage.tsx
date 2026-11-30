@@ -15,7 +15,7 @@ export function StreamingMessage({ text, active = false, className }: Props): JS
         .filter(Boolean)
         .join(' ')}
     >
-      <MarkdownContent source={text} chat />
+      <MarkdownContent source={text} chat streaming={active} />
       {active ? <span className="streaming-message-cursor" aria-hidden /> : null}
     </div>
   )

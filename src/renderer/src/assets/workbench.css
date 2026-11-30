@@ -29,6 +29,16 @@
   --wb-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --wb-dur: 140ms;
   --wb-mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
+  /* markdown 皮肤：只映射变量，不复制渲染组件 */
+  --md-size-override: var(--ui-body-size);
+  --md-leading-override: var(--ui-body-leading);
+  --md-font-mono-override: var(--wb-mono);
+  --md-ink-override: var(--wb-fg);
+  --md-ink-muted-override: var(--wb-muted);
+  --md-surface-raised-override: var(--wb-bg-2);
+  --md-surface-inset-override: var(--wb-bg-3);
+  --md-line-override: var(--wb-line);
+  --md-accent-override: var(--wb-blue);
   position: relative;
   box-sizing: border-box;
   display: flex;
@@ -639,10 +649,11 @@
   margin-top: var(--wb-space-3);
   line-height: 1.65;
 }
-.wb-assistant-md pre { overflow-x: auto; max-width: 100%; }
-.wb-assistant-md code { font-family: var(--wb-mono); }
-.wb-assistant-md table { border-collapse: collapse; display: block; overflow-x: auto; }
-.wb-assistant-md th, .wb-assistant-md td { border: 1px solid var(--wb-line); padding: 5px 8px; }
+/* 工作台表格需要全网格线，属结构差异，无法用变量表达 */
+.wb .md-root th,
+.wb .md-root td {
+  border: 1px solid var(--md-line);
+}
 .wb-md-copy { margin-top: 8px; border: 0; background: transparent; color: var(--wb-muted); cursor: pointer; font-size: 11px; }
 .wb-md-copy:hover { color: var(--wb-fg); }
 

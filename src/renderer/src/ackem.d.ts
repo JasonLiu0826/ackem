@@ -384,6 +384,7 @@ export type AckemApi = {
   selectFiles: () => Promise<{ paths: string[] }>
   defaultCwd: () => Promise<string>
   revealPath: (path: string) => Promise<{ ok: boolean; path?: string }>
+  openExternal: (url: string) => Promise<{ ok: boolean }>
   previewChatFile: (path: string) => Promise<import('../../main/chat/filePreview').FilePreviewResult>
   getBootSteps: () => Promise<{ steps: Array<{ label: string; done: boolean }>; allReady: boolean }>
   onBootStep: (fn: (payload: { steps: Array<{ label: string; done: boolean }>; allReady: boolean }) => void) => () => void

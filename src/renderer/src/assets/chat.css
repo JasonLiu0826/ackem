@@ -30,15 +30,10 @@
 .chat-page .message-user { max-width: 100%; margin: 0; padding: 10px 14px; border-radius: 20px; background: var(--color-surface-raised); border: 1px solid var(--glass-border); text-align: left; color: var(--color-ink); font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; animation: none; }
 .chat-page .message-her { max-width: 100%; padding-left: 0; font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; animation: none; }
 .chat-page .message-her::before { display: none; }
-.chat-page .md-content { font-size: 15px; line-height: 1.65; }
-.chat-page .md-content > :first-child { margin-top: 0; }
-.chat-page .md-content pre { position: relative; padding: 42px 16px 16px; background: var(--color-surface-raised); border: 1px solid var(--glass-border); line-height: 1.65; }
-.chat-page .md-content pre code { background: transparent; padding: 0; }
-.chat-page .md-content table { display: block; max-width: 100%; overflow-x: auto; }
+.chat-page .md-root { --md-size-override: 15px; --md-leading-override: 1.65; }
 .chat-message-actions { display: flex; gap: 8px; margin-top: 8px; }
-.chat-copy-button, .md-copy-code { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; border-radius: 6px; padding: 4px 8px; color: var(--color-ink-muted); font-size: 11px; cursor: pointer; background: transparent; }
-.md-copy-code { position: absolute; top: 5px; right: 8px; }
-.chat-copy-button:hover, .md-copy-code:hover { background: var(--color-surface-inset); color: var(--color-ink); }
+.chat-copy-button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; border-radius: 6px; padding: 4px 8px; color: var(--color-ink-muted); font-size: 11px; cursor: pointer; background: transparent; }
+.chat-copy-button:hover { background: var(--color-surface-inset); color: var(--color-ink); }
 .chat-copy-button-icon { width: 32px; justify-content: center; padding: 4px; }
 .chat-copy-button-icon:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .chat-copy-status { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
@@ -87,11 +82,11 @@
 .chat-welcome-title { margin: 0 0 14px; font-family: "Newsprint", "STZhongsong", "SimSun", "Songti SC", serif; font-size: clamp(26px, 3vw, 36px); font-weight: 400; letter-spacing: .035em; color: var(--color-ink); }
 .chat-welcome-description { margin: 0; font-size: 14px; line-height: 1.7; }
 .chat-page .message-user { text-align: left; }
-.chat-page .md-content p { margin-top: 0; margin-bottom: 10px; }
-.chat-page .md-content p:last-child { margin-bottom: 0; }
+.chat-page .md-root p { margin-top: 0; margin-bottom: 10px; }
+.chat-page .md-root p:last-child { margin-bottom: 0; }
 .chat-page .chat-input-wrap > button { min-width: 44px; min-height: 44px; }
 .chat-page textarea { padding: 10px 12px; min-height: 44px; }
-@media (max-width: 640px) { .chat-page textarea, .chat-page .message-user, .chat-page .message-her, .chat-page .md-content { font-size: 16px; } }
+@media (max-width: 640px) { .chat-page textarea, .chat-page .message-user, .chat-page .message-her, .chat-page .md-root { font-size: 16px; } }
 
 .chat-task-approval { margin: 16px 0; padding: 16px; border: 1px solid var(--color-accent); border-radius: 14px; background: var(--color-surface-raised); }
 .chat-task-approval pre { white-space: pre-wrap; max-height: 220px; overflow: auto; font-size: 12px; }
@@ -137,8 +132,8 @@
 .chat-task-stop:hover,.chat-task-stop:focus-visible{background:rgba(255,110,130,.1);color:#ff8999}
 .chat-task-stop:disabled{opacity:.5;cursor:wait}
 
-.chat-page .chat-task-update .md-content{font-size:14px;line-height:1.65;font-family:'Segoe UI Variable','Segoe UI','Microsoft YaHei',sans-serif}
-.chat-page .chat-task-update .md-content :is(h1,h2,h3,h4){font-size:15px;line-height:1.5;margin:12px 0 6px}
+.chat-page .chat-task-update .md-root{font-size:14px;line-height:1.65;font-family:'Segoe UI Variable','Segoe UI','Microsoft YaHei',sans-serif}
+.chat-page .chat-task-update .md-root :is(h1,h2,h3,h4){font-size:15px;line-height:1.5;margin:12px 0 6px}
 
 .chat-task-update-details{margin-top:10px}
 .chat-task-update-details>summary{cursor:pointer;color:var(--color-ink-muted);font-size:12px}
@@ -161,7 +156,7 @@
 .chat-page .chat-input-wrap { border-radius: var(--radius-large); background: var(--color-surface-raised); border-color: var(--color-control-line); box-shadow: 0 6px 24px #00000008; }
 .chat-page .chat-send-btn { color: var(--color-on-accent); }
 .chat-page .chat-send-btn:hover:not(:disabled) { transform: none; box-shadow: none; }
-.chat-page .md-content blockquote { border-left-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 5%, transparent); }
+.chat-page .md-root blockquote { border-left-color: var(--color-accent); }
 .chat-page .chat-task-update-content { color: var(--color-ink); }
 
 .chat-page { background: var(--color-surface); color: var(--color-ink); }

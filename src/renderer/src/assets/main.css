@@ -1033,16 +1033,16 @@ html.theater-open body {
   background: color-mix(in srgb, var(--color-surface-raised) 35%, transparent);
 }
 
-.theater-bubble .md-content {
+.theater-bubble .md-root {
   color: inherit;
 }
 
-.theater-bubble .md-content ul,
-.theater-bubble .md-content ol {
+.theater-bubble .md-root ul,
+.theater-bubble .md-root ol {
   padding-left: 1.25rem;
 }
 
-.theater-bubble .md-content pre {
+.theater-bubble .md-root pre {
   max-width: 100%;
 }
 

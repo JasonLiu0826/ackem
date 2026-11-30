@@ -267,6 +267,21 @@ export function registerDataIpc(): void {
     }
   })
 
+  // 外链只放行网页与邮件；file:/data:/javascript: 等协议一律拒绝。
+  // 渲染层点击链接统一走这里，避免 target=_blank 在 Electron 里开出裸窗口。
+  ipcMain.handle('shell:openExternal', (_e, rawUrl: string) => {
+    try {
+      const url = new URL(String(rawUrl ?? '').trim())
+      if (url.protocol !== 'http:' && url.protocol !== 'https:' && url.protocol !== 'mailto:') {
+        return { ok: false }
+      }
+      void shell.openExternal(url.toString())
+      return { ok: true }
+    } catch {
+      return { ok: false }
+    }
+  })
+
   ipcMain.handle('chat:file-preview', (_e, path: string) => previewChatFile(currentDataRoot(), path))
 
   ipcMain.handle('import:files', (_e, paths: string[]) => {

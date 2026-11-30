@@ -165,6 +165,8 @@ contextBridge.exposeInMainWorld('ackem', {
   defaultCwd: (): Promise<string> => ipcRenderer.invoke('app:default-cwd'),
   revealPath: (path: string): Promise<{ ok: boolean; path?: string }> =>
     ipcRenderer.invoke('shell:revealPath', path) as Promise<{ ok: boolean; path?: string }>,
+  openExternal: (url: string): Promise<{ ok: boolean }> =>
+    ipcRenderer.invoke('shell:openExternal', url) as Promise<{ ok: boolean }>,
   previewChatFile: (path: string) => ipcRenderer.invoke('chat:file-preview', path),
   getBootSteps: (): Promise<{ steps: Array<{ label: string; done: boolean }>; allReady: boolean }> =>
     ipcRenderer.invoke('boot:get-steps'),

@@ -1,0 +1,293 @@
+/*
+ * markdown 模块自带样式。
+ *
+ * 只依赖 --md-* 变量，不依赖 Tailwind、不依赖应用的 reset：
+ * 在 Ackem 里自动继承 --color-* / --radius-*，换到别的项目只需覆盖 --md-*-override。
+ * 变量定义用 :where() 保持零特异性，宿主随时可以覆盖。
+ */
+
+:where(.md-root) {
+  --md-ink: var(--md-ink-override, var(--color-ink, #1a1a1a));
+  --md-ink-muted: var(--md-ink-muted-override, var(--color-ink-muted, #5f5f5f));
+  --md-ink-subtle: var(--md-ink-subtle-override, var(--color-ink-subtle, #737373));
+  --md-surface: var(--md-surface-override, var(--color-surface, #ffffff));
+  --md-surface-raised: var(--md-surface-raised-override, var(--color-surface-raised, #fbfbfb));
+  --md-surface-inset: var(--md-surface-inset-override, var(--color-surface-inset, #f1f1f1));
+  --md-line: var(--md-line-override, var(--color-line, #d4d4d4));
+  --md-accent: var(--md-accent-override, var(--color-accent, #2e6896));
+  --md-radius-s: var(--md-radius-s-override, var(--radius-small, 5px));
+  --md-radius-m: var(--md-radius-m-override, var(--radius-medium, 9px));
+  --md-size-body: var(--md-size-override, 15px);
+  --md-leading: var(--md-leading-override, 1.65);
+  --md-font-body: var(--md-font-body-override, inherit);
+  --md-font-mono: var(--md-font-mono-override, ui-monospace, SFMono-Regular, Consolas, monospace);
+  --md-code-bg: var(--md-code-bg-override, #0d0d0d);
+  --md-code-ink: var(--md-code-ink-override, #e6e6e6);
+
+  color: var(--md-ink);
+  font-family: var(--md-font-body);
+  font-size: var(--md-size-body);
+  line-height: var(--md-leading);
+  overflow-wrap: anywhere;
+}
+
+.md-root > :first-child {
+  margin-top: 0;
+}
+
+.md-root > :last-child {
+  margin-bottom: 0;
+}
+
+/* ── 段落与标题 ── */
+.md-root p {
+  margin: 0 0 0.625em;
+}
+
+.md-root h1,
+.md-root h2,
+.md-root h3,
+.md-root h4,
+.md-root h5,
+.md-root h6 {
+  margin: 1.15em 0 0.5em;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--md-ink);
+}
+
+.md-root h1 {
+  font-size: 1.45em;
+}
+
+.md-root h2 {
+  font-size: 1.28em;
+}
+
+.md-root h3 {
+  font-size: 1.12em;
+}
+
+.md-root h4,
+.md-root h5,
+.md-root h6 {
+  font-size: 1em;
+}
+
+.md-root strong {
+  font-weight: 650;
+}
+
+.md-root em {
+  font-style: italic;
+}
+
+.md-root del {
+  color: var(--md-ink-muted);
+}
+
+/* ── 链接 ── */
+.md-root a {
+  color: var(--md-accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--md-accent) 45%, transparent);
+  text-underline-offset: 2px;
+}
+
+.md-root a:hover {
+  text-decoration-color: currentColor;
+}
+
+/* 邮箱胶囊：地址醒目、可点，等宽便于核对字符 */
+.md-root .md-mail {
+  display: inline-block;
+  padding: 0.02em 0.45em;
+  border: 1px solid var(--md-line);
+  border-radius: 999px;
+  background: var(--md-surface-inset);
+  color: var(--md-ink);
+  font-family: var(--md-font-mono);
+  font-size: 0.92em;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.md-root .md-mail::before {
+  content: '✉';
+  margin-right: 0.35em;
+  color: var(--md-accent);
+}
+
+.md-root .md-mail:hover {
+  border-color: var(--md-accent);
+}
+
+/* 产出文件链接 */
+.md-root .md-file-link {
+  color: var(--md-accent);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* ── 行内代码与代码块 ── */
+.md-root .md-inline-code {
+  padding: 0.1em 0.35em;
+  border: 1px solid var(--md-line);
+  border-radius: var(--md-radius-s);
+  background: var(--md-surface-inset);
+  color: var(--md-ink);
+  font-family: var(--md-font-mono);
+  font-size: 0.9em;
+}
+
+.md-root .md-pre {
+  position: relative;
+  margin: 0.75em 0;
+  border: 1px solid var(--md-line);
+  border-radius: var(--md-radius-m);
+  background: var(--md-code-bg);
+  color: var(--md-code-ink);
+}
+
+.md-root .md-pre pre {
+  margin: 0;
+  padding: 2.2em 1em 1em;
+  overflow-x: auto;
+  font-family: var(--md-font-mono);
+  font-size: 0.875em;
+  line-height: 1.6;
+}
+
+.md-root .md-pre pre code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.md-root .md-pre-copy {
+  position: absolute;
+  top: 0.35em;
+  right: 0.45em;
+  padding: 0.15em 0.5em;
+  border: 1px solid color-mix(in srgb, var(--md-code-ink) 22%, transparent);
+  border-radius: var(--md-radius-s);
+  background: transparent;
+  color: var(--md-code-ink);
+  font-size: 0.72em;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.md-root .md-pre-copy:hover {
+  background: color-mix(in srgb, var(--md-code-ink) 12%, transparent);
+  border-color: color-mix(in srgb, var(--md-code-ink) 40%, transparent);
+}
+
+/* ── 引用、列表、分隔线 ── */
+.md-root blockquote {
+  margin: 0.75em 0;
+  padding: 0.1em 0 0.1em 0.8em;
+  border-left: 2px solid color-mix(in srgb, var(--md-accent) 35%, transparent);
+  color: var(--md-ink-muted);
+}
+
+.md-root ul,
+.md-root ol {
+  margin: 0.5em 0;
+  padding-left: 1.4em;
+}
+
+.md-root ul {
+  list-style: disc;
+}
+
+.md-root ol {
+  list-style: decimal;
+}
+
+.md-root li {
+  margin: 0.15em 0;
+}
+
+.md-root li > ul,
+.md-root li > ol {
+  margin: 0.15em 0;
+}
+
+.md-root hr {
+  margin: 1.2em 0;
+  border: 0;
+  border-top: 1px solid var(--md-line);
+}
+
+/* ── 表格 ── */
+.md-root .md-table-wrap {
+  margin: 0.75em 0;
+  overflow-x: auto;
+}
+
+.md-root table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+.md-root th,
+.md-root td {
+  padding: 0.4em 0.6em;
+  border-bottom: 1px solid var(--md-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.md-root thead th {
+  background: var(--md-surface-raised);
+  font-weight: 600;
+}
+
+.md-root tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--md-surface-raised) 55%, transparent);
+}
+
+/* ── 无表头键值表 ── */
+.md-root .md-kv-table th {
+  width: 4.5em;
+  padding: 0.3em 0.5em;
+  border-bottom: 1px solid var(--md-line);
+  color: var(--md-ink-muted);
+  font-family: var(--md-font-mono);
+  font-size: 0.9em;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.md-root .md-kv-table td {
+  padding: 0.3em 0.5em;
+  border-bottom: 1px solid var(--md-line);
+  vertical-align: top;
+}
+
+/* 键值表不加斑马纹，保持"文档"观感 */
+.md-root .md-kv-table tbody tr:nth-child(even) {
+  background: transparent;
+}
+
+/* ── 图片占位（一期不加载远程图） ── */
+.md-root .md-image-pending {
+  display: inline-block;
+  padding: 0.1em 0.5em;
+  border: 1px dashed var(--md-line);
+  border-radius: var(--md-radius-s);
+  color: var(--md-ink-muted);
+  font-size: 0.9em;
+}
+
+.md-root ::selection {
+  background: color-mix(in srgb, var(--md-accent) 28%, transparent);
+}
