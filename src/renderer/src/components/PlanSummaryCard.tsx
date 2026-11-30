@@ -92,7 +92,7 @@ export function PlanSummaryCard({
             type="button"
             disabled={confirmDisabled}
             onClick={onConfirm}
-            className="flex-1 rounded-lg bg-accent py-2 text-xs font-medium text-white hover:bg-accent-hover disabled:opacity-40"
+            className="flex-1 rounded-lg bg-accent py-2 text-xs font-medium text-on-accent hover:bg-accent-hover disabled:opacity-40"
           >
             {confirmLabel}
           </button>

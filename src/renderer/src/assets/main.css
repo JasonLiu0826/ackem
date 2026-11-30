@@ -4,38 +4,34 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Neutral surfaces with a restrained teal accent. */
+/* Shared surfaces and companion accent colors. */
 :root {
   color-scheme: light;
-  --color-surface: #f7f8fa;
-  --color-surface-raised: #ffffff;
-  --color-surface-inset: #e6e9ed;
-  --color-ink: #24282e;
-  --color-ink-muted: #626b76;
-  --color-ink-subtle: #707984;
-  --color-accent: #28766e;
-  --color-accent-hover: #205f59;
-  --color-accent-glow: rgba(40, 118, 110, 0.2);
+  --color-surface: #ffffff;
+  --color-surface-raised: #fbfbfb;
+  --color-surface-inset: #f1f1f1;
+  --color-ink: #000000;
+  --color-ink-muted: #5f5f5f;
+  --color-ink-subtle: #737373;
+  --color-accent: #2e6896;
+  --color-accent-hover: #1e5a86;
+  --color-accent-tech: #005c94;
+  --color-accent-tech-hover: #015080;
+  --color-on-accent: #ffffff;
+  --line-rgb: 212 212 212;
+  --color-control-line: #888888;
+  --scrollbar-thumb: #c8c8c8;
   --color-emotion-sweet: #b88a8e;
   --color-emotion-warm: #b89a8a;
   --color-emotion-cold: #8a94a8;
   --color-emotion-fear: #9a94a8;
-  --color-success: #7a9a7a;
-  --color-danger: #b07070;
-  --glass-bg: rgba(247, 248, 250, 0.6);
-  --glass-border: rgba(40, 118, 110, 0.1);
-  --glass-blur: 20px;
-  --glass-glow: 0 0 1px rgba(40, 118, 110, 0.08);
-  --glow-soft: 0 0 8px rgba(40, 118, 110, 0.1);
-  --glow-medium: 0 0 12px rgba(40, 118, 110, 0.18);
-  --glow-strong: 0 0 20px rgba(40, 118, 110, 0.25);
+  --color-success: #206346;
+  --color-warning: #805619;
+  --color-danger: #a92e39;
   --ease-out: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ambient-warmth: 1;
-  --scrollbar-track: #f7f8fa;
-  --scrollbar-thumb: #c8ced5;
-  --scrollbar-thumb-hover: #28766e;
   --paper-bg: #faf6ee;
   --paper-border: #d4c4a8;
   --paper-border-soft: #e8dcc8;
@@ -75,32 +71,30 @@
   --exp-muted-text: #b45309;
 }
 
+:root[data-theme="dark"],
 .theme-dark {
   color-scheme: dark;
-  --color-surface: #191b1e;
-  --color-surface-raised: #202327;
-  --color-surface-inset: #292d32;
-  --color-ink: #dfe3e7;
-  --color-ink-muted: #a7afb9;
-  --color-ink-subtle: #919ba7;
-  --color-accent: #8cc5bc;
-  --color-accent-hover: #a8d7cf;
-  --color-accent-glow: rgba(140, 197, 188, 0.25);
+  --color-surface: #000000;
+  --color-surface-raised: #0b0b0b;
+  --color-surface-inset: #151515;
+  --color-ink: #ededed;
+  --color-ink-muted: #9b9b9b;
+  --color-ink-subtle: #7a7a7a;
+  --color-accent: #86beee;
+  --color-accent-hover: #99cefb;
+  --color-accent-tech: #8ecbff;
+  --color-accent-tech-hover: #acd8ff;
+  --color-on-accent: #050505;
+  --line-rgb: 31 31 31;
+  --color-control-line: #626262;
+  --scrollbar-thumb: #343434;
   --color-emotion-sweet: #c4a0a8;
   --color-emotion-warm: #c4ab9a;
   --color-emotion-cold: #9aa8c4;
   --color-emotion-fear: #b0a4c4;
-  --color-success: #8aaa8a;
-  --color-danger: #c08080;
-  --glass-bg: rgba(32, 35, 39, 0.55);
-  --glass-border: rgba(140, 197, 188, 0.12);
-  --glass-glow: 0 0 1px rgba(140, 197, 188, 0.08);
-  --glow-soft: 0 0 8px rgba(140, 197, 188, 0.15);
-  --glow-medium: 0 0 16px rgba(140, 197, 188, 0.25);
-  --glow-strong: 0 0 24px rgba(140, 197, 188, 0.35);
-  --scrollbar-track: #191b1e;
-  --scrollbar-thumb: #3b4149;
-  --scrollbar-thumb-hover: #515963;
+  --color-success: #8bc6a3;
+  --color-warning: #dfbd79;
+  --color-danger: #f3a0a9;
   --openforu-badge-bg: rgba(139, 92, 246, 0.24);
   --openforu-badge-text: #ede9fe;
   --openforu-badge-bg-muted: rgba(139, 92, 246, 0.14);
@@ -123,8 +117,8 @@
   --exp-body-text: rgba(254, 243, 199, 0.92);
   --exp-muted-text: #fcd34d;
   --paper-bg: rgba(32, 35, 39, 0.72);
-  --paper-border: rgba(140, 197, 188, 0.22);
-  --paper-border-soft: rgba(140, 197, 188, 0.12);
+  --paper-border: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  --paper-border-soft: color-mix(in srgb, var(--color-accent) 12%, transparent);
   --paper-ink: var(--color-ink);
   --paper-ink-body: var(--color-ink);
   --paper-ink-muted: var(--color-ink-muted);
@@ -132,11 +126,58 @@
   --paper-ink-secondary: var(--color-ink-muted);
   --paper-code-bg: rgba(41, 45, 50, 0.9);
   --paper-btn-bg: rgba(41, 45, 50, 0.85);
-  --paper-btn-border: rgba(140, 197, 188, 0.28);
+  --paper-btn-border: color-mix(in srgb, var(--color-accent) 28%, transparent);
   --paper-btn-text: var(--color-ink);
   --paper-link: #9ab0c8;
   --paper-error: var(--color-danger);
 }
+
+:root {
+  --color-line: rgb(var(--line-rgb));
+  --radius-small: 5px;
+  --radius-medium: 9px;
+  --radius-large: 14px;
+  --ui-body-size: 13px;
+  --ui-body-leading: 1.75;
+  --glass-bg: var(--color-surface-raised);
+  --glass-border: var(--color-line);
+  --glass-glow: none;
+  --glow-soft: none;
+  --glow-medium: none;
+  --glow-strong: none;
+  --color-accent-glow: color-mix(in srgb, var(--color-accent) 20%, transparent);
+  --scrollbar-track: var(--color-surface);
+  --scrollbar-thumb-hover: var(--color-accent);
+}
+
+:root[data-accent="lilac"] {
+  --color-accent: #6c5691;
+  --color-accent-hover: #5e4882;
+  --color-accent-tech: #654199;
+  --color-accent-tech-hover: #59338b;
+}
+
+:root[data-accent="lime"] {
+  --color-accent: #477038;
+  --color-accent-hover: #39612a;
+  --color-accent-tech: #296904;
+  --color-accent-tech-hover: #215b00;
+}
+
+:root.theme-dark[data-accent="lilac"] {
+  --color-accent: #c0abe9;
+  --color-accent-hover: #cfbbf7;
+  --color-accent-tech: #ceb5fe;
+  --color-accent-tech-hover: #dac8fe;
+}
+
+:root.theme-dark[data-accent="lime"] {
+  --color-accent: #9bc58d;
+  --color-accent-hover: #add59f;
+  --color-accent-tech: #94da7b;
+  --color-accent-tech-hover: #a6e88f;
+}
+
 
 /* 全局滚动条（暖烬主题） */
 * {
@@ -152,6 +193,16 @@
 *::-webkit-scrollbar-track {
   background: var(--scrollbar-track);
   border-radius: 4px;
+}
+
+[data-struct='tech'] {
+  --radius-small: 2px;
+  --radius-medium: 3px;
+  --radius-large: 5px;
+  --ui-body-size: 12px;
+  --ui-body-leading: 1.6;
+  --color-accent: var(--color-accent-tech);
+  --color-accent-hover: var(--color-accent-tech-hover);
 }
 
 *::-webkit-scrollbar-thumb {
@@ -190,8 +241,8 @@ body {
 /* 表单控件（随暖烬主题，替代 bg-white） */
 .field-input {
   width: 100%;
-  border-radius: 0.5rem;
-  border: 1px solid var(--color-surface-inset);
+  border-radius: var(--radius-medium);
+  border: 1px solid var(--color-control-line);
   background-color: var(--color-surface-raised);
   color: var(--color-ink);
   padding: 0.5rem 0.75rem;
@@ -278,7 +329,7 @@ select.field-input option {
 .field-btn-primary {
   border-radius: 0.75rem;
   background: var(--color-accent);
-  color: #f7f8fa;
+  color: var(--color-on-accent);
   font-weight: 500;
   transition:
     background-color 200ms var(--ease-out),
@@ -343,7 +394,7 @@ select.field-input option {
 .memory-chip-neutral {
   background: color-mix(in srgb, var(--color-ink-muted) 14%, var(--color-surface-raised));
   color: var(--color-ink-muted);
-  border-color: color-mix(in srgb, var(--color-surface-inset) 80%, transparent);
+  border-color: var(--color-line);
 }
 
 .memory-action-btn {
@@ -475,8 +526,8 @@ select.field-input option {
 /* 开屏 · 几何光球 + 进度条 */
 #ackem-boot-splash {
   background:
-    radial-gradient(circle at 50% 38%, rgba(140, 197, 188, 0.12), transparent 55%),
-    #191b1e;
+    radial-gradient(circle at 50% 38%, var(--color-accent-glow), transparent 55%),
+    var(--color-surface);
 }
 
 .ackem-boot-splash-panel {
@@ -530,7 +581,7 @@ select.field-input option {
 
 .ackem-boot-pct {
   font-variant-numeric: tabular-nums;
-  color: var(--color-accent, #8cc5bc);
+  color: var(--color-accent);
 }
 
 /* 左侧导航栏底部光球：光晕可横向溢出，纵向不撑高页面 */
@@ -561,8 +612,6 @@ select.field-input option {
 /* 全息玻璃 */
 .glass-panel {
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-glow);
 }
@@ -575,8 +624,6 @@ select.field-input option {
   justify-content: center;
   border-radius: 12px;
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-glow);
   transition:
@@ -757,8 +804,6 @@ html.theater-open body {
 .theater-dock {
   border-top: 1px solid color-mix(in srgb, var(--glass-border) 55%, transparent);
   background: color-mix(in srgb, var(--color-surface) 88%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 
 /* 顶部留白：消息可滚到光球下方，光球不占据 flex 版面 */
@@ -913,7 +958,7 @@ html.theater-open body {
 .mc-btn-connect {
   border-radius: 0.75rem;
   background: var(--color-success);
-  color: #f7f8fa;
+  color: var(--color-on-accent);
   font-weight: 500;
   transition:
     transform 200ms var(--ease-out),
@@ -982,8 +1027,6 @@ html.theater-open body {
   line-height: 1.625;
   background: color-mix(in srgb, var(--color-surface) 18%, transparent);
   border: 1px solid color-mix(in srgb, var(--glass-border) 60%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 .theme-dark .theater-bubble {
@@ -1010,8 +1053,6 @@ html.theater-open body {
 .theater-scroll .theater-paper-card .search-paper-card__sheet {
   background: color-mix(in srgb, var(--color-surface) 18%, transparent);
   border: 1px solid color-mix(in srgb, var(--glass-border) 60%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 .theme-dark .theater-scroll .theater-paper-card .search-paper-card__sheet {
@@ -1143,8 +1184,6 @@ html.theater-open body {
 /* 聊天输入 */
 .chat-input-wrap {
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-glow);
   border-radius: 16px;
@@ -1327,7 +1366,6 @@ html.theater-open body {
 /* Toast */
 .toast-glass {
   background: color-mix(in srgb, var(--color-surface-raised) 92%, transparent);
-  backdrop-filter: blur(12px);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glow-soft);
   color: var(--color-ink);
@@ -1404,7 +1442,7 @@ html.theater-open body {
 .plan-stage-step--upcoming {
   color: var(--color-ink-subtle);
   background: color-mix(in srgb, var(--color-surface-inset) 28%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-surface-inset) 55%, transparent);
+  border: 1px solid var(--color-line);
 }
 
 .theme-dark .plan-stage-step--done {
@@ -1441,7 +1479,7 @@ html.theater-open body {
   position: relative;
   z-index: 2;
   border-radius: 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--color-surface-inset) 70%, var(--glass-border));
+  border: 1px solid var(--color-line);
   background: color-mix(in srgb, var(--color-surface-raised) 92%, var(--color-surface));
 }
 
@@ -1585,7 +1623,7 @@ html.theater-open body {
   flex-shrink: 0;
   padding: 0.35rem 0.75rem;
   border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--color-surface-inset) 90%, transparent);
+  border: 1px solid var(--color-line);
   background: var(--color-surface-raised);
   font-size: 0.75rem;
 }
@@ -1641,6 +1679,11 @@ html.theater-open body {
     background 150ms var(--ease-out),
     color 150ms var(--ease-out),
     border-color 150ms var(--ease-out);
+}
+
+.settings-nav-item:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
 }
 
 .settings-nav-item:hover {
@@ -1756,7 +1799,7 @@ html.theater-open body {
 
 .settings-group-head {
   padding: 1rem 1.125rem 0.75rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--color-surface-inset) 65%, transparent);
+  border-bottom: 1px solid var(--color-line);
   background: color-mix(in srgb, var(--color-accent) 5%, var(--glass-bg));
 }
 
@@ -1785,7 +1828,7 @@ html.theater-open body {
 .settings-block {
   padding: 0.875rem 1rem;
   border-radius: 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--color-surface-inset) 75%, transparent);
+  border: 1px solid var(--color-line);
   background: color-mix(in srgb, var(--color-surface-raised) 88%, var(--color-surface));
 }
 
@@ -1869,8 +1912,8 @@ html.theater-open body {
   flex-direction: column;
   gap: 0.15rem;
   padding: 0.65rem 0.75rem;
-  border-radius: 0.625rem;
-  border: 1px solid color-mix(in srgb, var(--color-surface-inset) 85%, transparent);
+  border-radius: var(--radius-large);
+  border: 1px solid var(--color-line);
   background: var(--color-surface);
   cursor: pointer;
   transition:
@@ -1906,8 +1949,8 @@ html.theater-open body {
   flex-wrap: wrap;
   padding: 0.2rem;
   gap: 0.2rem;
-  border-radius: 0.625rem;
-  border: 1px solid color-mix(in srgb, var(--color-surface-inset) 80%, transparent);
+  border-radius: var(--radius-large);
+  border: 1px solid var(--color-line);
   background: var(--color-surface);
   width: fit-content;
   max-width: 100%;
@@ -1947,8 +1990,8 @@ html.theater-open body {
 }
 
 .settings-preset-btn {
-  border-radius: 0.625rem;
-  border: 1px solid color-mix(in srgb, var(--color-surface-inset) 85%, transparent);
+  border-radius: var(--radius-large);
+  border: 1px solid var(--color-line);
   background: var(--color-surface);
   padding: 0.55rem 0.5rem;
   text-align: left;
@@ -1986,7 +2029,7 @@ html.theater-open body {
   padding: 0.55rem 0.65rem;
   border-radius: 0.5rem;
   background: var(--color-surface);
-  border: 1px solid color-mix(in srgb, var(--color-surface-inset) 70%, transparent);
+  border: 1px solid var(--color-line);
   font-family: ui-monospace, monospace;
   font-size: 0.6875rem;
   line-height: 1.45;
@@ -2000,7 +2043,7 @@ html.theater-open body {
   gap: 0;
   border-radius: 0.5rem;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--color-surface-inset) 60%, transparent);
+  border: 1px solid var(--color-line);
   background: var(--color-surface);
 }
 
@@ -2010,7 +2053,7 @@ html.theater-open body {
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.65rem 0.75rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--color-surface-inset) 45%, transparent);
+  border-bottom: 1px solid var(--color-line);
 }
 
 .settings-action-item:last-child {
@@ -2042,8 +2085,8 @@ html.theater-open body {
   justify-content: space-between;
   gap: 1rem;
   padding: 0.65rem 0.75rem;
-  border-radius: 0.625rem;
-  border: 1px solid color-mix(in srgb, var(--color-surface-inset) 75%, transparent);
+  border-radius: var(--radius-large);
+  border: 1px solid var(--color-line);
   background: var(--color-surface);
 }
 
@@ -2117,8 +2160,8 @@ html.theater-open body {
   align-items: flex-start;
   gap: 0.65rem;
   padding: 0.75rem;
-  border-radius: 0.625rem;
-  border: 1px solid color-mix(in srgb, var(--color-surface-inset) 75%, transparent);
+  border-radius: var(--radius-large);
+  border: 1px solid var(--color-line);
   background: var(--color-surface);
   font-size: 0.8125rem;
   line-height: 1.5;
@@ -2142,7 +2185,7 @@ html.theater-open body {
   padding: 0.5rem 0.65rem;
   border-radius: 0.5rem;
   background: var(--color-surface);
-  border: 1px solid color-mix(in srgb, var(--color-surface-inset) 65%, transparent);
+  border: 1px solid var(--color-line);
 }
 
 .settings-details summary {
@@ -2164,7 +2207,7 @@ html.theater-open body {
 
 .settings-theme-cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   gap: 0.5rem;
 }
 
@@ -2174,14 +2217,41 @@ html.theater-open body {
   align-items: flex-start;
   gap: 0.15rem;
   padding: 0.75rem;
-  border-radius: 0.625rem;
-  border: 1px solid color-mix(in srgb, var(--color-surface-inset) 80%, transparent);
+  border-radius: var(--radius-large);
+  border: 1px solid var(--color-line);
   background: var(--color-surface);
   font-size: 0.8125rem;
   font-weight: 500;
   color: var(--color-ink);
   transition: border-color 150ms var(--ease-out), background 150ms var(--ease-out);
 }
+
+.settings-theme-card:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.settings-accent-choice {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.settings-accent-choice::before {
+  content: "";
+  width: 0.75rem;
+  height: 0.75rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent-swatch);
+}
+
+.settings-accent-choice[data-color="sky"] { --accent-swatch: #2e6896; }
+.settings-accent-choice[data-color="lilac"] { --accent-swatch: #6c5691; }
+.settings-accent-choice[data-color="lime"] { --accent-swatch: #477038; }
+.theme-dark .settings-accent-choice[data-color="sky"] { --accent-swatch: #86beee; }
+.theme-dark .settings-accent-choice[data-color="lilac"] { --accent-swatch: #c0abe9; }
+.theme-dark .settings-accent-choice[data-color="lime"] { --accent-swatch: #9bc58d; }
 
 .settings-theme-card:hover {
   border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
@@ -2192,7 +2262,7 @@ html.theater-open body {
   background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
 }
 
-.settings-theme-card span:last-child {
+.settings-theme-card span:nth-child(2) {
   font-size: 0.6875rem;
   font-weight: 400;
   color: var(--color-ink-muted);
@@ -2207,8 +2277,6 @@ html.theater-open body {
   border: 1px solid color-mix(in srgb, var(--glass-border) 90%, transparent);
   border-bottom: none;
   background: color-mix(in srgb, var(--glass-bg) 92%, var(--color-surface));
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
   box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.06);
 }
 
@@ -2311,7 +2379,7 @@ html.theater-open body {
   gap: 0.2rem;
   padding: 0.55rem 0.7rem;
   border-radius: 0.55rem;
-  border: 1px solid color-mix(in srgb, var(--color-surface-inset) 72%, transparent);
+  border: 1px solid var(--color-line);
   background: var(--color-surface);
 }
 
@@ -2344,7 +2412,7 @@ html.theater-open body {
 .settings-note--inset {
   padding: 0.65rem 0.85rem;
   border-radius: 0.625rem;
-  border: 1px dashed color-mix(in srgb, var(--color-surface-inset) 80%, transparent);
+  border: 1px dashed var(--color-line);
   background: color-mix(in srgb, var(--color-surface-inset) 22%, transparent);
 }
 
@@ -2390,7 +2458,7 @@ html.theater-open body {
   gap: 0.65rem;
   padding: 0.55rem 0.65rem;
   border-radius: 0.55rem;
-  border: 1px solid color-mix(in srgb, var(--color-surface-inset) 70%, transparent);
+  border: 1px solid var(--color-line);
   background: color-mix(in srgb, var(--color-surface-inset) 18%, transparent);
 }
 
@@ -2427,7 +2495,7 @@ html.theater-open body {
   overflow-y: auto;
   padding: 0.55rem 0.65rem;
   border-radius: 0.5rem;
-  border: 1px solid color-mix(in srgb, var(--color-surface-inset) 75%, transparent);
+  border: 1px solid var(--color-line);
   background: var(--color-surface);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.625rem;
@@ -2527,7 +2595,6 @@ html.theater-open body {
   border-radius: 999px;
   border: 1px solid var(--glass-border);
   background: color-mix(in srgb, var(--glass-bg) 92%, transparent);
-  backdrop-filter: blur(8px);
   padding: 0.25rem 0.65rem;
   font-size: 0.625rem;
   color: var(--color-ink-muted);

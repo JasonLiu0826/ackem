@@ -4,12 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ackem · 脉搏</title>
+    <script>
+      document.documentElement.dataset.theme =
+        new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark'
+    </script>
+    <style>
+      :root { --boot-surface: #000; background: var(--boot-surface); }
+      :root[data-theme='light'] { --boot-surface: #fff; }
+    </style>
   </head>
   <body class="bg-surface text-ink antialiased overflow-visible">
     <div
       id="root"
       class="overflow-visible"
-      style="height: 100vh; background: var(--color-surface, #0f0d14); color: var(--color-ink, #e8e0d0)"
+      style="height: 100vh; background: var(--color-surface, var(--boot-surface)); color: var(--color-ink, #e8e0d0)"
     ></div>
     <script type="module" src="/src/pet.tsx"></script>
   </body>

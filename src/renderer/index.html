@@ -4,13 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ackem</title>
+    <script>
+      document.documentElement.dataset.theme =
+        new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark'
+    </script>
     <style>
-      html,
-      body {
+      :root { --boot-surface: #000; }
+      :root[data-theme='light'] { --boot-surface: #fff; }
+      html, body {
         margin: 0;
         height: 100%;
         overflow: hidden;
-        background: #0f0d14;
+        background: var(--color-surface, var(--boot-surface));
       }
 
       #root {
@@ -22,7 +27,7 @@
         position: fixed;
         inset: 0;
         z-index: 99999;
-        background: #0f0d14;
+        background: var(--color-surface, var(--boot-surface));
         transition: opacity 0.42s ease, visibility 0.42s ease;
       }
 
@@ -30,15 +35,6 @@
         opacity: 0;
         visibility: hidden;
         pointer-events: none;
-      }
-
-      #root {
-        min-height: 100%;
-        background: #0f0d14;
-      }
-
-      html.ackem-booting body {
-        background: #0f0d14 !important;
       }
     </style>
   </head>

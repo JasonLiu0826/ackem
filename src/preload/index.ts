@@ -1,3 +1,4 @@
+import type { ThemeSettings, ThemeSnapshot } from '../shared/uiTheme'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { AppSettings, PresetGender } from '../shared/types'
 import type { UserTaskFrame } from '../shared/taskFrame'
@@ -850,16 +851,12 @@ contextBridge.exposeInMainWorld('ackem', {
     ackOfflineReplay: () => ipcRenderer.invoke('social:ackOfflineReplay')
   },
   ui: {
-    getTheme: (): Promise<'light' | 'dark'> =>
-      ipcRenderer.invoke('ui:getTheme').then((r: { mode?: string }) =>
-        r?.mode === 'light' ? 'light' : 'dark'
-      ),
-    setTheme: (mode: 'light' | 'dark') => ipcRenderer.invoke('ui:setTheme', mode),
-    onThemeChanged: (fn: (mode: 'light' | 'dark') => void) => {
+    getTheme: (): Promise<ThemeSnapshot> => ipcRenderer.invoke('ui:getTheme'),
+    setTheme: (change: Partial<ThemeSettings>): Promise<ThemeSnapshot> =>
+      ipcRenderer.invoke('ui:setTheme', change),
+    onThemeChanged: (fn: (theme: ThemeSnapshot) => void) => {
       ipcRenderer.removeAllListeners('ui:themeChanged')
-      ipcRenderer.on('ui:themeChanged', (_e, payload: { mode?: string }) => {
-        fn(payload?.mode === 'light' ? 'light' : 'dark')
-      })
+      ipcRenderer.on('ui:themeChanged', (_e, snapshot: ThemeSnapshot) => fn(snapshot))
     },
     getLevel: () => ipcRenderer.invoke('ui:getLevel'),
     showPet: () => ipcRenderer.invoke('ui:showPet'),

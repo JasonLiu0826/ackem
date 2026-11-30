@@ -1,3 +1,5 @@
+import { themeBackground } from '../shared/uiTheme'
+import { getUiTheme, themedUrl } from './uiTheme'
 import { app, BrowserWindow } from 'electron'
 import { resolveRendererHtml } from './outPaths'
 import { loadWindowIcon } from './appIcon'
@@ -28,7 +30,7 @@ async function showSplashWindow(): Promise<void> {
     title: 'Ackem',
     icon: icon.isEmpty() ? undefined : icon,
     show: false,
-    backgroundColor: '#0f0d14',
+    backgroundColor: themeBackground(getUiTheme()),
     autoHideMenuBar: false,
     webPreferences: {
       contextIsolation: true,
@@ -45,9 +47,9 @@ async function showSplashWindow(): Promise<void> {
   try {
     const devUrl = process.env['ELECTRON_RENDERER_URL']
     if (devUrl && !app.isPackaged) {
-      await win.loadURL(`${devUrl}startup.html`)
+      await win.loadURL(themedUrl(new URL('startup.html', devUrl).href))
     } else {
-      await win.loadFile(resolveRendererHtml('startup.html'))
+      await win.loadFile(resolveRendererHtml('startup.html'), { query: { theme: getUiTheme() } })
     }
     win.show()
     win.focus()

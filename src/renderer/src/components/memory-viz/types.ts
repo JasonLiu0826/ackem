@@ -28,6 +28,10 @@ export interface MemoryFact {
   factLayer?: 'raw' | 'consolidated'
   tier?: 'core' | 'archival'
   sensitivity?: 'normal' | 'avoid'
+  /** 主进程 memory:list 会带出这一列；渲染层只是没声明过 */
+  privacyLevel?: 'normal' | 'intimate' | 'explicit'
+  occurredAt?: string
+  decayLambda?: number
 }
 
 /** 知识图谱三元组 */

@@ -63,7 +63,7 @@ export function ConfirmExtensionDialog({
           <button
             type="button"
             onClick={() => onConfirm(remember)}
-            className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm text-white transition-colors hover:bg-accent-hover"
+            className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm text-on-accent transition-colors hover:bg-accent-hover"
           >
             好
           </button>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { t } from '../lib/i18n'
 import { useAppStore } from '../store/appStore'
 import { useUiStore } from '../store/uiStore'
-import { toggleTheme, resolveInitialTheme, type ThemeMode } from '../lib/theme'
+import { toggleTheme, useTheme } from '../lib/theme'
 import { isOpenForUConfigured, OPENFORU_NOT_CONFIGURED_MSG } from '../../../shared/openforuConfig'
 
 type Cmd = { id: string; label: string; run: () => void }
@@ -15,7 +15,7 @@ export function CommandPalette(): JSX.Element | null {
   const settings = useAppStore((s) => s.settings)
   const setTheater = useUiStore((s) => s.setTheaterOpen)
   const setPlan = useUiStore((s) => s.setPlanOpen)
-  const [theme, setTheme] = useState<ThemeMode>(() => resolveInitialTheme())
+  const { mode: theme } = useTheme()
 
   const openPlan = useCallback(() => {
     if (!isOpenForUConfigured(settings)) {
@@ -42,7 +42,7 @@ export function CommandPalette(): JSX.Element | null {
       {
         id: 'theme',
         label: '切换明/暗主题',
-        run: () => setTheme(toggleTheme(theme))
+        run: () => void toggleTheme()
       },
       {
         id: 'diary-gen',

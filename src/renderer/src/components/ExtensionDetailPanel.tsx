@@ -90,7 +90,7 @@ export function ExtensionDetailPanel({
             <button
               type="button"
               onClick={() => void onRemove(item)}
-              className="rounded-lg border border-red-500/30 px-3 py-1.5 text-xs text-red-300 hover:border-red-400/50 hover:bg-red-500/10"
+              className="rounded-lg border border-red-500/30 px-3 py-1.5 text-xs text-danger hover:border-red-400/50 hover:bg-red-500/10"
             >
               删除
             </button>
@@ -168,7 +168,7 @@ export function ExtensionDetailPanel({
       )}
 
       {item.status === 'error' && item.lastError && (
-        <p className="mt-3 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-200">
+        <p className="mt-3 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-danger">
           上次运行异常：{item.lastError}
           <br />
           可点击「启用」从磁盘重载并重试（无需重启 Ackem）。

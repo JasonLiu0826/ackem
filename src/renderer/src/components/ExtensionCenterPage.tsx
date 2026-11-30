@@ -477,7 +477,7 @@ export function ExtensionCenterPage(): JSX.Element {
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
         {loading && <p className="text-sm text-ink-muted">{t("settings.loading")}</p>}
         {toggleError && (
-          <p className="mb-4 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300">{toggleError}</p>
+          <p className="mb-4 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-danger">{toggleError}</p>
         )}
 
         {tab === 'workspace' && (
@@ -567,7 +567,7 @@ export function ExtensionCenterPage(): JSX.Element {
                     </button>
                     <button
                       type="button"
-                      className="shrink-0 rounded-lg border border-red-500/30 px-3 py-1.5 text-xs text-red-300 hover:border-red-400/50"
+                      className="shrink-0 rounded-lg border border-red-500/30 px-3 py-1.5 text-xs text-danger hover:border-red-400/50"
                       onClick={async () => {
                         if (!window.confirm(`删除工作区「${w.name}」？`)) return
                         const r = await window.ackem.openforu.workspaces.delete(w.id)

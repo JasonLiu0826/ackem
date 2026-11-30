@@ -99,7 +99,7 @@ export function SocialFeed(): JSX.Element {
           <button
             type="button"
             disabled={ticking}
-            className="rounded-xl bg-accent px-3.5 py-1.5 text-xs font-medium text-white shadow-glow transition hover:bg-accent-hover disabled:opacity-60"
+            className="rounded-xl bg-accent px-3.5 py-1.5 text-xs font-medium text-on-accent shadow-glow transition hover:bg-accent-hover disabled:opacity-60"
             onClick={() => void onTick()}
           >
             {ticking ? '演化中…' : '推进一轮'}
@@ -217,7 +217,7 @@ export function SocialFeed(): JSX.Element {
                       />
                       <button
                         type="button"
-                        className="shrink-0 rounded-xl bg-accent/90 px-3 py-2 text-xs font-medium text-white transition hover:bg-accent-hover"
+                        className="shrink-0 rounded-xl bg-accent px-3 py-2 text-xs font-medium text-on-accent transition hover:bg-accent-hover"
                         onClick={() => void onComment(p.id)}
                       >
                         发送

@@ -151,7 +151,7 @@ export function EmotionHeatmapView(): JSX.Element {
               key={d}
               x={labelW + i * cellW + cellW / 2}
               y={headerH - 8}
-              fill="#999"
+              fill="var(--color-ink-muted)"
               fontSize={9}
               textAnchor="middle"
               transform={`rotate(-45, ${labelW + i * cellW + cellW / 2}, ${headerH - 8})`}
@@ -166,7 +166,7 @@ export function EmotionHeatmapView(): JSX.Element {
             return (
               <g key={sub}>
                 {/* Row label */}
-                <text x={labelW - 8} y={y + cellH / 2 + 4} fill="#999" fontSize={10} textAnchor="end">
+                <text x={labelW - 8} y={y + cellH / 2 + 4} fill="var(--color-ink-muted)" fontSize={10} textAnchor="end">
                   {t('subcat.' + sub) ?? sub}
                 </text>
                 {/* Cells */}
@@ -174,7 +174,7 @@ export function EmotionHeatmapView(): JSX.Element {
                   const key = `${date}||${sub}`
                   const cell = cellMap.get(key)
                   const x = labelW + ci * cellW
-                  const fill = cell ? cellColor(cell.avgValence, cell.avgIntensity) : '#1a1a1a'
+                  const fill = cell ? cellColor(cell.avgValence, cell.avgIntensity) : 'var(--color-surface-inset)'
                   return (
                     <rect
                       key={key}

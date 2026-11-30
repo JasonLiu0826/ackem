@@ -13,7 +13,8 @@ import { VoiceSettings } from './VoiceSettings'
 import { WorkExecutionSettings } from './WorkExecutionSettings'
 
 import { useAppStore } from '../store/appStore'
-import { resolveInitialTheme, toggleTheme, type ThemeMode } from '../lib/theme'
+import { updateTheme, useTheme } from '../lib/theme'
+import { themeAccents } from '../../../shared/uiTheme'
 import { isSettingsDirty, mergeSettingsDraft, prepareSettingsForSave } from '../lib/settingsForm'
 
 import {
@@ -55,7 +56,7 @@ export function SettingsPage(): JSX.Element {
     openSettingsAt,
     activeAgentId
   } = useAppStore()
-  const [theme, setTheme] = useState<ThemeMode>(() => resolveInitialTheme())
+  const { preference, accent } = useTheme()
   const [form, setForm] = useState<AppSettings | null>(null)
   const [rootInfo, setRootInfo] = useState<{
     path: string
@@ -350,32 +351,34 @@ export function SettingsPage(): JSX.Element {
         >
           <SettingsBlock title={t("settings.theme")} hint={t("settings.themeHint")}>
             <div className="settings-theme-cards">
-              <button
-                type="button"
-                className={['settings-theme-card', theme === 'dark' ? 'is-active' : ''].join(' ')}
-                onClick={() => {
-                  if (theme === 'dark') return
-                  const next = toggleTheme(theme)
-                  setTheme(next)
-                  pushToast(t('settings.switchedDark'))
-                }}
-              >
-                <span>{t("settings.dark")}</span>
-                <span>{t("settings.darkDesc")}</span>
-              </button>
-              <button
-                type="button"
-                className={['settings-theme-card', theme === 'light' ? 'is-active' : ''].join(' ')}
-                onClick={() => {
-                  if (theme === 'light') return
-                  const next = toggleTheme(theme)
-                  setTheme(next)
-                  pushToast(t('settings.switchedLight'))
-                }}
-              >
-                <span>{t("settings.light")}</span>
-                <span>{t("settings.lightDesc")}</span>
-              </button>
+              {(['dark', 'light', 'system'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={preference === mode}
+                  className={`settings-theme-card${preference === mode ? ' is-active' : ''}`}
+                  onClick={() => void updateTheme({ preference: mode }).catch(() => pushToast(t('settings.themeUpdateFailed')))}
+                >
+                  <span>{t(`settings.${mode}`)}</span>
+                  <span>{t(`settings.${mode}Desc`)}</span>
+                </button>
+              ))}
+            </div>
+          </SettingsBlock>
+          <SettingsBlock title={t('settings.themeAccent')}>
+            <div className="settings-theme-cards">
+              {themeAccents.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  aria-pressed={accent === color}
+                  data-color={color}
+                  className={`settings-theme-card settings-accent-choice${accent === color ? ' is-active' : ''}`}
+                  onClick={() => void updateTheme({ accent: color }).catch(() => pushToast(t('settings.themeUpdateFailed')))}
+                >
+                  <span>{t(`settings.themeAccent.${color}`)}</span>
+                </button>
+              ))}
             </div>
           </SettingsBlock>
           <SettingsBlock title={t("settings.companionSkin")} hint={t("settings.companionSkinHint")}>
@@ -984,7 +987,7 @@ export function SettingsPage(): JSX.Element {
 
         {showAdultConfirm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-            <div className="bg-surface-raised rounded-2xl border border-surface-inset shadow-xl max-w-md w-full mx-4 p-6">
+            <div className="bg-surface-raised rounded-2xl border border-line shadow-xl max-w-md w-full mx-4 p-6">
               <h3 className="text-base font-semibold text-ink">⚠️ {t("settings.adultModeConfirm")}</h3>
               <div className="mt-4 space-y-3 text-sm text-ink-muted leading-relaxed">
                 <p>
@@ -1005,7 +1008,7 @@ export function SettingsPage(): JSX.Element {
                 <button
                   type="button"
                   onClick={() => setShowAdultConfirm(false)}
-                  className="rounded-lg border border-surface-inset px-4 py-2 text-sm text-ink-muted hover:bg-surface"
+                  className="rounded-lg border border-line px-4 py-2 text-sm text-ink-muted hover:bg-surface"
                 >
                   {t('settings.cancel')}
                 </button>
@@ -1015,7 +1018,7 @@ export function SettingsPage(): JSX.Element {
                     setShowAdultConfirm(false)
                     void persistPatch({ adultContentMode: true }, t('settings.adultModeOn'))
                   }}
-                  className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover"
+                  className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:bg-accent-hover"
                 >
                   {t("settings.confirmOpen")}
                 </button>
@@ -1174,7 +1177,7 @@ export function SettingsPage(): JSX.Element {
           <button
             type="button"
             onClick={() => void save()}
-            className="w-full rounded-xl bg-accent py-3 text-sm font-medium text-white hover:bg-accent-hover"
+            className="w-full rounded-xl bg-accent py-3 text-sm font-medium text-on-accent hover:bg-accent-hover"
           >
             {dirty ? t('settings.saveAndApply') : t('settings.saveAndRebuild')}
           </button>
@@ -1252,7 +1255,7 @@ export function SettingsPage(): JSX.Element {
                     'flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm transition-colors',
                     selected
                       ? 'border-accent/50 bg-accent/10 text-ink'
-                      : 'border-surface-inset bg-surface text-ink-muted hover:border-accent/30 hover:text-ink'
+                      : 'border-line bg-surface text-ink-muted hover:border-accent/30 hover:text-ink'
                   ].join(' ')}
                 >
                   <input

@@ -3,10 +3,10 @@ import ReactDOM from 'react-dom/client'
 import { CompactView } from './components/CompactView'
 import { ErrorBoundary } from './ErrorBoundary'
 import { useAppStore, normalizeChatRow, type ChatRow } from './store/appStore'
-import { applyTheme, initThemeSync, resolveInitialTheme } from './lib/theme'
+import { initThemeSync } from './lib/theme'
 import './assets/main.css'
 
-applyTheme(resolveInitialTheme())
+initThemeSync()
 
 function PetRoot(): JSX.Element {
   const [ready, setReady] = useState(false)
@@ -27,7 +27,6 @@ function PetRoot(): JSX.Element {
           const rows = h.map(normalizeChatRow).filter((r): r is ChatRow => r != null)
           if (rows.length) useAppStore.getState().setChatRows(rows)
         }
-        initThemeSync()
         setReady(true)
       } catch (e) {
         setErr(e instanceof Error ? e.message : String(e))

@@ -1,8 +1,9 @@
+import { themeBackground } from '../shared/uiTheme'
 import { app, BrowserWindow, screen } from 'electron'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadWindowIcon } from './appIcon'
-import { getUiTheme } from './uiTheme'
+import { getUiTheme, getUiThemeSnapshot, themedUrl, trackThemeWindow } from './uiTheme'
 import { createLogger } from './logger'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -40,6 +41,7 @@ export function createPetWindow(): BrowserWindow {
     maxHeight: 600,
     frame: false,
     transparent: false,
+    backgroundColor: themeBackground(getUiTheme()),
     resizable: true,
     alwaysOnTop: petAlwaysOnTop,
     skipTaskbar: false,
@@ -54,6 +56,8 @@ export function createPetWindow(): BrowserWindow {
     }
   })
 
+  trackThemeWindow(win)
+
   win.on('close', (e) => {
     if (!(app as { isQuitting?: boolean }).isQuitting) {
       e.preventDefault()
@@ -63,12 +67,12 @@ export function createPetWindow(): BrowserWindow {
 
   if (devUrl) {
     const petUrl = `${devUrl.replace(/\/$/, '')}/pet.html`
-    void win.loadURL(petUrl).catch((err) => {
+    void win.loadURL(themedUrl(petUrl)).catch((err) => {
       log.error('pet loadURL failed', err)
-      void win.loadFile(join(__dirname, '../renderer/pet.html'))
+      void win.loadFile(join(__dirname, '../renderer/pet.html'), { query: { theme: getUiTheme() } })
     })
   } else {
-    void win.loadFile(join(__dirname, '../renderer/pet.html'))
+    void win.loadFile(join(__dirname, '../renderer/pet.html'), { query: { theme: getUiTheme() } })
   }
 
   petWindow = win
@@ -92,11 +96,11 @@ export function showPetWindow(): void {
   win.focus()
   win.webContents.once('did-finish-load', () => {
     if (!win.isDestroyed()) {
-      win.webContents.send('ui:themeChanged', { mode: getUiTheme() })
+      win.webContents.send('ui:themeChanged', getUiThemeSnapshot())
     }
   })
   if (!win.webContents.isLoading()) {
-    win.webContents.send('ui:themeChanged', { mode: getUiTheme() })
+    win.webContents.send('ui:themeChanged', getUiThemeSnapshot())
   }
 }
 

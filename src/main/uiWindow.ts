@@ -11,7 +11,8 @@ import {
   setPetAlwaysOnTop,
   showPetWindow
 } from './petWindow'
-import { getUiTheme, initUiThemeFromDisk, setUiTheme, type UiThemeMode } from './uiTheme'
+import { getUiThemeSnapshot, initUiThemeFromDisk, updateUiTheme } from './uiTheme'
+import { isThemeAccent, isThemePreference } from '../shared/uiTheme'
 
 const log = createLogger('uiWindow')
 
@@ -53,12 +54,17 @@ export function expandToMain(opts?: { tab?: string }): void {
 export function registerUiIpc(): void {
   initUiThemeFromDisk()
 
-  ipcMain.handle('ui:getTheme', () => ({ mode: getUiTheme() }))
+  ipcMain.handle('ui:getTheme', () => getUiThemeSnapshot())
 
-  ipcMain.handle('ui:setTheme', (_e, mode: unknown) => {
-    const m: UiThemeMode = mode === 'light' ? 'light' : 'dark'
-    setUiTheme(m)
-    return { ok: true, mode: m }
+  ipcMain.handle('ui:setTheme', (_e, change: unknown) => {
+    if (!change || typeof change !== 'object') return getUiThemeSnapshot()
+    const { preference, accent } = change as { preference?: unknown; accent?: unknown }
+    if (preference !== undefined && !isThemePreference(preference)) return getUiThemeSnapshot()
+    if (accent !== undefined && !isThemeAccent(accent)) return getUiThemeSnapshot()
+    return updateUiTheme({
+      ...(isThemePreference(preference) ? { preference } : {}),
+      ...(isThemeAccent(accent) ? { accent } : {})
+    })
   })
 
   ipcMain.handle('ui:getLevel', () => ({ level: currentLevel, petVisible: isPetVisible() }))

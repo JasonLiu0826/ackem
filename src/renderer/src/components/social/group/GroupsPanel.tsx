@@ -160,7 +160,7 @@ export function GroupsPanel(): JSX.Element {
           </div>
           <button
             type="button"
-            className="ml-auto rounded-lg bg-accent px-2.5 py-1 text-[11px] text-white hover:bg-accent-hover"
+            className="ml-auto rounded-lg bg-accent px-2.5 py-1 text-[11px] text-on-accent hover:bg-accent-hover"
             onClick={openCreate}
           >
             新建
@@ -209,7 +209,7 @@ export function GroupsPanel(): JSX.Element {
             </p>
             <button
               type="button"
-              className="mt-2 rounded-xl bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover"
+              className="mt-2 rounded-xl bg-accent px-4 py-2 text-xs font-medium text-on-accent hover:bg-accent-hover"
               onClick={openCreate}
             >
               建一个群
@@ -271,7 +271,7 @@ export function GroupsPanel(): JSX.Element {
                       className={[
                         'max-w-[75%] rounded-2xl px-3.5 py-2 text-[13px] leading-relaxed',
                         mine
-                          ? 'rounded-br-md bg-accent text-white'
+                          ? 'rounded-br-md bg-accent text-on-accent'
                           : 'rounded-bl-md bg-surface-raised text-ink shadow-glow',
                       ].join(' ')}
                     >
@@ -301,7 +301,7 @@ export function GroupsPanel(): JSX.Element {
                 <button
                   type="button"
                   disabled={sending}
-                  className="rounded-xl bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+                  className="rounded-xl bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
                   onClick={() => void send()}
                 >
                   发送
@@ -375,7 +375,7 @@ export function GroupsPanel(): JSX.Element {
               <button
                 type="button"
                 disabled={creating || picked.length < 1}
-                className="flex-1 rounded-xl bg-accent py-2.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+                className="flex-1 rounded-xl bg-accent py-2.5 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
                 onClick={() => void create()}
               >
                 {creating ? '创建中…' : '创建'}

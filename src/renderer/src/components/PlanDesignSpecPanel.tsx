@@ -72,7 +72,7 @@ export function PlanDesignSpecPanel({
       )}
 
       {gate && !gate.ready && gate.missing.length > 0 && (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[10px] text-amber-200/90">
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[10px] text-warning">
           <p className="font-medium">确认前还需：</p>
           <ul className="mt-1 list-inside list-disc space-y-0.5">
             {gate.missing.map((m) => (

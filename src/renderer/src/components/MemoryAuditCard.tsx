@@ -138,7 +138,7 @@ export function MemoryAuditCard({
             {governanceFactId ? (
               <button
                 type="button"
-                className="rounded-md border border-surface-inset px-2 py-0.5 text-[10px] text-ink-muted hover:text-ink"
+                className="rounded-md border border-line px-2 py-0.5 text-[10px] text-ink-muted hover:text-ink"
                 onClick={() => void openDeleteFlow()}
               >
                 永久删除（治理）
@@ -163,7 +163,7 @@ export function MemoryAuditCard({
               {deleteBusy && !verifiedSummary ? '正在核对数据库…' : impactHint}
             </p>
             {verifiedSummary ? (
-              <p className="mt-2 rounded-lg border border-surface-inset bg-surface px-2 py-1.5 text-xs text-ink">
+              <p className="mt-2 rounded-lg border border-line bg-surface px-2 py-1.5 text-xs text-ink">
                 库内摘要：{verifiedSummary}
               </p>
             ) : null}
@@ -176,7 +176,7 @@ export function MemoryAuditCard({
               />
               <span>我确认要永久删除该记忆条目</span>
             </label>
-            {deleteError ? <p className="mt-2 text-xs text-red-400">{deleteError}</p> : null}
+            {deleteError ? <p className="mt-2 text-xs text-danger">{deleteError}</p> : null}
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
@@ -188,7 +188,7 @@ export function MemoryAuditCard({
               <button
                 type="button"
                 disabled={deleteBusy || !canExecutePermanentDelete(confirmChecked, previewOk)}
-                className="rounded-lg bg-red-600/90 px-3 py-1.5 text-xs text-white disabled:opacity-40"
+                className="rounded-lg bg-red-700 px-3 py-1.5 text-xs text-white disabled:opacity-40"
                 onClick={() => void executeDelete()}
               >
                 执行删除

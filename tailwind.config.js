@@ -1,3 +1,5 @@
+const themeColor = (name) => `color-mix(in srgb, var(--color-${name}) calc(<alpha-value> * 100%), transparent)`
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./src/renderer/index.html', './src/renderer/src/**/*.{ts,tsx}'],
@@ -5,28 +7,31 @@ export default {
     extend: {
       colors: {
         surface: {
-          DEFAULT: 'var(--color-surface)',
-          raised: 'var(--color-surface-raised)',
-          inset: 'var(--color-surface-inset)'
+          DEFAULT: themeColor('surface'),
+          raised: themeColor('surface-raised'),
+          inset: themeColor('surface-inset')
         },
         ink: {
-          DEFAULT: 'var(--color-ink)',
-          muted: 'var(--color-ink-muted)',
-          subtle: 'var(--color-ink-subtle)'
+          DEFAULT: themeColor('ink'),
+          muted: themeColor('ink-muted'),
+          subtle: themeColor('ink-subtle')
         },
         accent: {
-          DEFAULT: 'var(--color-accent)',
-          hover: 'var(--color-accent-hover)',
-          glow: 'var(--color-accent-glow)'
+          DEFAULT: themeColor('accent'),
+          hover: themeColor('accent-hover'),
+          glow: themeColor('accent-glow')
         },
         emotion: {
-          sweet: 'var(--color-emotion-sweet)',
-          warm: 'var(--color-emotion-warm)',
-          cold: 'var(--color-emotion-cold)',
-          fear: 'var(--color-emotion-fear)'
+          sweet: themeColor('emotion-sweet'),
+          warm: themeColor('emotion-warm'),
+          cold: themeColor('emotion-cold'),
+          fear: themeColor('emotion-fear')
         },
-        success: 'var(--color-success)',
-        danger: 'var(--color-danger)'
+        line: 'rgb(var(--line-rgb) / <alpha-value>)',
+        'on-accent': themeColor('on-accent'),
+        success: themeColor('success'),
+        warning: themeColor('warning'),
+        danger: themeColor('danger')
       },
       fontFamily: {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],

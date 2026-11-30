@@ -1,71 +1,80 @@
-// [memory-viz/useMemoryVizData] — 统一取数 Hook（跟随当前对话角色）
-
-import { useState, useCallback, useEffect } from 'react'
+// Shared visualization data, scoped to the active conversation agent.
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppStore } from '../../store/appStore'
-import type { MemoryFact, Triple, Episode, MemoryStats } from './types'
+import type { MemoryFact, Triple } from './types'
 
-export interface VizData {
+type Association = { id: string; fact_id_a: string; fact_id_b: string; association_type: string; strength: number }
+type Snapshot = {
+  ownerAgentId: string
   facts: MemoryFact[]
   triples: Triple[]
-  associations: Array<{
-    id: string
-    fact_id_a: string
-    fact_id_b: string
-    association_type: string
-    strength: number
-    created_at: string
-    last_activated_at: string | null
-  }>
-  episodes: Episode[]
-  stats: MemoryStats | null
-  loading: boolean
-  ownerAgentId: string
-  reload: () => Promise<void>
+  associations: Association[]
 }
 
-export function useMemoryVizData(): VizData {
-  const activeAgentId = useAppStore((s) => s.activeAgentId)
-  const ownerAgentId = activeAgentId || 'default'
-  const [facts, setFacts] = useState<MemoryFact[]>([])
-  const [triples, setTriples] = useState<Triple[]>([])
-  const [associations, setAssociations] = useState<VizData['associations']>([])
-  const [episodes, setEpisodes] = useState<Episode[]>([])
-  const [stats, setStats] = useState<MemoryStats | null>(null)
-  const [loading, setLoading] = useState(true)
+const emptyFacts: MemoryFact[] = []
+const emptyTriples: Triple[] = []
+const emptyAssociations: Association[] = []
 
+function retainEqual<T>(previous: T[], next: T[]): T[] {
+  return JSON.stringify(previous) === JSON.stringify(next) ? previous : next
+}
+
+export function useMemoryVizData(includeGraph = true) {
+  const ownerAgentId = useAppStore((s) => s.activeAgentId) || 'default'
+  const [snapshot, setSnapshot] = useState<Snapshot>()
+  const [failedOwner, setFailedOwner] = useState<string>()
+  const request = useRef(0)
+  const currentOwner = useRef(ownerAgentId)
+  currentOwner.current = ownerAgentId
   const load = useCallback(async () => {
-    setLoading(true)
+    if (currentOwner.current !== ownerAgentId) return
+    const generation = ++request.current
     const opts = { ownerAgentId }
     try {
-      const [f, t, a, e, s] = await Promise.all([
-        window.ackem.memoryList(opts),
-        window.ackem.kgList(opts),
-        window.ackem.associationList(opts),
-        window.ackem.episodeList(opts),
-        window.ackem.memoryStats(opts)
+      const [facts, triples, associations] = await Promise.all([
+        window.ackem.memoryList(opts) as Promise<MemoryFact[]>,
+        includeGraph ? window.ackem.kgList(opts) as Promise<Triple[]> : emptyTriples,
+        includeGraph ? window.ackem.associationList(opts) as Promise<Association[]> : emptyAssociations
       ])
-      setFacts(f as MemoryFact[])
-      setTriples(t as Triple[])
-      setAssociations(a as VizData['associations'])
-      setEpisodes(e as Episode[])
-      setStats(s as MemoryStats | null)
+      if (request.current !== generation || currentOwner.current !== ownerAgentId) return
+      setSnapshot((previous) => {
+        if (previous?.ownerAgentId !== ownerAgentId) return { ownerAgentId, facts, triples, associations }
+        const nextFacts = retainEqual(previous.facts, facts)
+        const nextTriples = retainEqual(previous.triples, triples)
+        const nextAssociations = retainEqual(previous.associations, associations)
+        if (nextFacts === previous.facts && nextTriples === previous.triples &&
+            nextAssociations === previous.associations) return previous
+        return { ownerAgentId, facts: nextFacts, triples: nextTriples, associations: nextAssociations }
+      })
+      setFailedOwner(undefined)
     } catch {
-      /* ignore */
-    } finally {
-      setLoading(false)
+      if (request.current === generation && currentOwner.current === ownerAgentId) setFailedOwner(ownerAgentId)
     }
-  }, [ownerAgentId])
+  }, [ownerAgentId, includeGraph])
 
   useEffect(() => {
     void load()
-  }, [load])
-
-  useEffect(() => {
-    const off = window.ackem.onMemoryUpdated?.(() => {
-      void load()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const unsubscribe = window.ackem.onMemoryUpdated?.(() => {
+      clearTimeout(timer)
+      timer = setTimeout(() => void load(), 150)
     })
-    return () => off?.()
+    return () => {
+      request.current++
+      clearTimeout(timer)
+      unsubscribe?.()
+    }
   }, [load])
 
-  return { facts, triples, associations, episodes, stats, loading, ownerAgentId, reload: load }
+  const current = snapshot?.ownerAgentId === ownerAgentId ? snapshot : undefined
+  const error = failedOwner === ownerAgentId
+  return {
+    facts: current?.facts ?? emptyFacts,
+    triples: current?.triples ?? emptyTriples,
+    associations: current?.associations ?? emptyAssociations,
+    loading: !current && !error,
+    error,
+    ownerAgentId,
+    reload: load
+  }
 }

@@ -44,7 +44,7 @@ function Tag({
     tone === 'user'
       ? 'bg-blue-500/15 text-blue-300'
       : tone === 'gender'
-        ? 'bg-amber-500/10 text-amber-200/90'
+        ? 'bg-amber-500/10 text-warning'
         : tone === 'persona'
           ? 'bg-violet-500/10 text-violet-200/90'
           : 'bg-surface-inset text-ink-muted'
@@ -94,7 +94,7 @@ export function AgentList({
         <button
           type="button"
           onClick={onAdd}
-          className="rounded-lg bg-accent px-2.5 py-1 text-xs text-white hover:bg-accent-hover"
+          className="rounded-lg bg-accent px-2.5 py-1 text-xs text-on-accent hover:bg-accent-hover"
         >
           添加
         </button>
@@ -165,7 +165,7 @@ export function AgentList({
                   </button>
                   <button
                     type="button"
-                    className="block w-full px-3 py-1.5 text-left text-xs text-red-400 hover:bg-surface-raised"
+                    className="block w-full px-3 py-1.5 text-left text-xs text-danger hover:bg-surface-raised"
                     onClick={() => {
                       setMenuId(null)
                       onDelete(agent)

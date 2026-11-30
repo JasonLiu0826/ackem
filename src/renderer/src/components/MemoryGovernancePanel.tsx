@@ -184,7 +184,7 @@ export function MemoryGovernancePanel({
             data-testid="governance-delete-open"
             disabled={busy}
             title="治理级删除并写墓碑"
-            className="rounded-lg border border-red-500/40 px-3 py-1.5 text-xs text-red-300 hover:bg-surface disabled:opacity-50"
+            className="rounded-lg border border-red-500/40 px-3 py-1.5 text-xs text-danger hover:bg-surface disabled:opacity-50"
             onClick={() => void openDeleteFlow()}
           >
             删除
@@ -205,7 +205,7 @@ export function MemoryGovernancePanel({
         <button
           type="button"
           disabled={busy}
-          className="rounded-lg bg-accent/90 px-3 py-1.5 text-xs text-white hover:bg-accent disabled:opacity-50"
+          className="rounded-lg bg-accent px-3 py-1.5 text-xs text-on-accent hover:bg-accent disabled:opacity-50"
           onClick={() => void runLegacyDryRun()}
         >
           旧库证据回填 · 仅 dry-run

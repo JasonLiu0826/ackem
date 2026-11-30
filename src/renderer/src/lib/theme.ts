@@ -1,56 +1,58 @@
-export type ThemeMode = 'light' | 'dark'
+import { useSyncExternalStore } from 'react'
+import { defaultThemeSettings, type ThemeSettings, type ThemeSnapshot } from '../../../shared/uiTheme'
 
-const STORAGE_KEY = 'ackem-ui-theme'
+const initialMode = new URLSearchParams(window.location.search).get('theme') === 'light' ? 'light' : 'dark'
+let snapshot: ThemeSnapshot = { ...defaultThemeSettings, mode: initialMode }
+const listeners = new Set<() => void>()
 
-export function getStoredTheme(): ThemeMode | null {
-  try {
-    const v = localStorage.getItem(STORAGE_KEY)
-    if (v === 'light' || v === 'dark') return v
-  } catch {
-    /* ignore */
-  }
-  return null
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
 }
 
-export function resolveInitialTheme(): ThemeMode {
-  const stored = getStoredTheme()
-  if (stored) return stored
-  if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    return 'dark'
-  }
-  return 'light'
+function getSnapshot(): ThemeSnapshot {
+  return snapshot
 }
 
-export function applyTheme(mode: ThemeMode, options?: { broadcast?: boolean }): void {
+export function useTheme(): ThemeSnapshot {
+  return useSyncExternalStore(subscribe, getSnapshot)
+}
+
+function applyTheme(next: ThemeSnapshot): void {
+  snapshot = next
   const root = document.documentElement
-  root.classList.toggle('theme-dark', mode === 'dark')
-  root.dataset.theme = mode
-  try {
-    localStorage.setItem(STORAGE_KEY, mode)
-  } catch {
-    /* ignore */
-  }
-  if (options?.broadcast === false) return
-  if (typeof window !== 'undefined' && window.ackem?.ui?.setTheme) {
-    void window.ackem.ui.setTheme(mode)
-  }
+  root.classList.toggle('theme-dark', next.mode === 'dark')
+  root.dataset.theme = next.mode
+  root.dataset.accent = next.accent
+  for (const listener of listeners) listener()
 }
 
-export function toggleTheme(current: ThemeMode): ThemeMode {
-  const next = current === 'dark' ? 'light' : 'dark'
-  applyTheme(next)
-  return next
+export async function updateTheme(change: Partial<ThemeSettings>): Promise<void> {
+  if (window.ackem?.ui) {
+    await window.ackem.ui.setTheme(change)
+    return
+  }
+  const settings = { ...snapshot, ...change }
+  const mode = settings.preference === 'system'
+    ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    : settings.preference
+  applyTheme({ ...settings, mode })
 }
 
-/** 主进程为权威来源，同步桌宠与主面板（localStorage 不跨 pet.html / index.html 共享） */
+export function toggleTheme(): Promise<void> {
+  return updateTheme({ preference: snapshot.mode === 'dark' ? 'light' : 'dark' })
+}
+
 export function initThemeSync(): void {
-  if (typeof window === 'undefined' || !window.ackem?.ui?.onThemeChanged) return
-
-  window.ackem.ui.onThemeChanged((mode) => {
-    applyTheme(mode, { broadcast: false })
+  applyTheme(snapshot)
+  const ui = window.ackem?.ui
+  if (!ui) return
+  let receivedUpdate = false
+  ui.onThemeChanged((next) => {
+    receivedUpdate = true
+    applyTheme(next)
   })
-
-  void window.ackem.ui.getTheme().then((mode) => {
-    applyTheme(mode, { broadcast: false })
-  })
+  void ui.getTheme().then((next) => {
+    if (!receivedUpdate) applyTheme(next)
+  }).catch((error: unknown) => console.error('Theme initialization failed', error))
 }

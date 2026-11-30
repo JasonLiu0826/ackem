@@ -143,7 +143,7 @@ export function BootSplash(): JSX.Element {
               <span
                 className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold ${
                   s.done
-                    ? 'bg-emerald-600/80 text-white'
+                    ? 'bg-emerald-700 text-white'
                     : 'border border-ink-muted/40 text-ink-muted/50'
                 }`}
               >

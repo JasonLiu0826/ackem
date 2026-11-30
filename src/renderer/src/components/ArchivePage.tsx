@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
 import { t } from '../lib/i18n'
 import { useAppStore } from '../store/appStore'
+import { SUB_LABEL, subLabel } from './memory-viz/tokens'
 
 type ArchiveFile = { path: string; name: string; isDir: boolean; size: number }
 
 const DOMAIN_LABELS: Record<string, string> = {
   IDENTITY: '自我与身份', SOCIAL: '关系与社交', DAILY_LIFE: '日常生活',
   PURSUITS: '事业与成长', INNER_WORLD: '内心世界', TEMPORAL: '当下与未来'
+}
+
+function archiveDisplayName(fileName: string): string {
+  const stem = fileName.replace(/\.md$/i, '')
+  if (stem === 'README') return t('archive.overview')
+  if (Object.hasOwn(SUB_LABEL, stem)) return subLabel(stem)
+  return stem
 }
 
 export function ArchivePage(): JSX.Element {
@@ -138,7 +146,7 @@ export function ArchivePage(): JSX.Element {
                     selectedFile === f.path ? 'bg-accent/10 text-accent font-medium' : 'text-ink hover:bg-surface'
                   }`}
                 >
-                  {f.name.replace('.md', '')}
+                  {archiveDisplayName(f.name)}
                 </button>
               ))}
 
@@ -169,7 +177,7 @@ export function ArchivePage(): JSX.Element {
                           selectedFile === f.path ? 'bg-accent/10 text-accent font-medium' : 'text-ink-muted hover:bg-surface hover:text-ink'
                         }`}
                       >
-                        {f.name.replace('.md', '')}
+                        {archiveDisplayName(f.name)}
                       </button>
                     ))}
                   </div>
@@ -190,7 +198,9 @@ export function ArchivePage(): JSX.Element {
           ) : (
             <div className="p-6 max-w-3xl">
               <div className="mb-4 flex items-center justify-between">
-                <div className="text-xs text-ink-muted font-mono">{selectedFile}</div>
+                <div className="text-xs text-ink-muted" title={selectedFile}>
+                  {archiveDisplayName(files.find(file => file.path === selectedFile)?.name ?? selectedFile.split('/').pop() ?? selectedFile)}
+                </div>
                 <button onClick={() => void window.ackem.openDataFolder()}
                   className="rounded-lg border border-surface-inset px-2 py-1 text-[11px] text-ink-muted hover:text-ink"
                 >打开目录</button>

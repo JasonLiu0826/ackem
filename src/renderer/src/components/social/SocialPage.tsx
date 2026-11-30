@@ -231,7 +231,7 @@ export function SocialPage(): JSX.Element {
               <div className="glass-panel space-y-3 rounded-2xl p-4">
                 <button
                   type="button"
-                  className="w-full rounded-xl bg-accent py-2.5 text-sm font-medium text-white hover:bg-accent-hover"
+                  className="w-full rounded-xl bg-accent py-2.5 text-sm font-medium text-on-accent hover:bg-accent-hover"
                   onClick={() => {
                     void window.ackem.social.runTickNow().then(() => pushToast('世界往前走了一小步'))
                   }}
@@ -289,7 +289,7 @@ export function SocialPage(): JSX.Element {
                   <button
                     type="button"
                     disabled={friendStatus === 'accepted'}
-                    className="rounded-xl bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+                    className="rounded-xl bg-accent px-4 py-2 text-xs font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
                     onClick={() => void requestFriend()}
                   >
                     {friendStatus === 'accepted' ? '已是好友' : '申请加好友'}

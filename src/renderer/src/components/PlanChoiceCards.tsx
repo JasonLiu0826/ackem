@@ -68,7 +68,7 @@ export function PlanChoiceCards({
                   type="button"
                   disabled={optDisabled}
                   onClick={() => onSelect(opt, customDraft[opt.key])}
-                  className="shrink-0 rounded-md bg-accent px-2.5 py-1 text-xs text-white hover:bg-accent-hover disabled:opacity-40"
+                  className="shrink-0 rounded-md bg-accent px-2.5 py-1 text-xs text-on-accent hover:bg-accent-hover disabled:opacity-40"
                 >
                   提交
                 </button>

@@ -215,7 +215,7 @@ export function AvatarCropModal({ open, file, onCancel, onConfirm }: Props): JSX
             type="button"
             disabled={busy || !file}
             onClick={() => void handleConfirm()}
-            className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm text-white hover:bg-accent-hover disabled:opacity-50"
+            className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm text-on-accent hover:bg-accent-hover disabled:opacity-50"
           >
             {busy ? '处理中…' : '确认'}
           </button>

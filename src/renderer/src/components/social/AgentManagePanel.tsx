@@ -66,7 +66,7 @@ export function AgentManagePanel({
           <button
             type="button"
             onClick={onEnterChat}
-            className="rounded-xl bg-accent px-5 py-2 text-sm text-white hover:bg-accent-hover"
+            className="rounded-xl bg-accent px-5 py-2 text-sm text-on-accent hover:bg-accent-hover"
           >
             进入对话
           </button>
@@ -82,7 +82,7 @@ export function AgentManagePanel({
               <button
                 type="button"
                 onClick={() => onDelete(agent)}
-                className="rounded-xl border border-red-500/30 px-4 py-2 text-sm text-red-400 hover:bg-red-500/10"
+                className="rounded-xl border border-red-500/30 px-4 py-2 text-sm text-danger hover:bg-red-500/10"
               >
                 删除
               </button>

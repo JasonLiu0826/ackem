@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { NavBar } from './components/NavBar'
 import { ChatPage } from './components/ChatPage'
 import { MemoryPage } from './components/MemoryPage'
@@ -17,10 +17,7 @@ import { CommandPalette } from './components/CommandPalette'
 import { PlanPanel } from './components/PlanPanel'
 import { BackgroundTasksPanel } from './components/BackgroundTasksPanel'
 import { PermissionRequestModal } from './components/PermissionRequestModal'
-import { KgGraphView } from './components/memory-viz/KgGraphView'
-import { AssocNetworkView } from './components/memory-viz/AssocNetworkView'
-import { EmotionHeatmapView } from './components/memory-viz/EmotionHeatmapView'
-import { DecayCurveView } from './components/memory-viz/DecayCurveView'
+import { MemoryHeatmapView } from './components/memory-viz/MemoryHeatmapView'
 import { useAppStore, type Tab } from './store/appStore'
 import { useWorkbenchStore } from './store/workbenchStore'
 import { useUiStore } from './store/uiStore'
@@ -29,8 +26,13 @@ import { t, preloadI18n } from './lib/i18n'
 import { isAckemPreloadAvailable, formatMissingPreloadError, formatBootConnectingMessage } from './lib/rendererBoot'
 import { dismissBootSplash, setBootSplashStatus, setBootSplashSteps, signalBootSplashReady } from './lib/bootSplash'
 
+const SpatialMemoryView = lazy(async () => {
+  const module = await import('./components/memory-viz/SpatialMemoryView')
+  return { default: module.SpatialMemoryView }
+})
+
 function MemoryRouter(): JSX.Element {
-  const [view, setView] = useState<'archive' | 'search' | 'timeline' | 'import' | 'kggraph' | 'assoc' | 'heatmap' | 'decay'>('archive')
+  const [view, setView] = useState<'archive' | 'search' | 'timeline' | 'import' | 'space' | 'heatmap'>('archive')
   const activeAgentName = useAppStore((s) => s.activeAgentName)
   const tabCls = (active: boolean) =>
     ['page-subtab', active ? 'page-subtab--active' : ''].filter(Boolean).join(' ')
@@ -39,22 +41,18 @@ function MemoryRouter(): JSX.Element {
     { id: 'search' as const, labelKey: 'nav.memory.search' },
     { id: 'timeline' as const, labelKey: 'nav.memory.timeline' },
     { id: 'import' as const, labelKey: 'nav.memory.import' },
-    { id: 'kggraph' as const, labelKey: 'nav.memory.kg' },
-    { id: 'assoc' as const, labelKey: 'nav.memory.assoc' },
-    { id: 'heatmap' as const, labelKey: 'nav.memory.heatmap' },
-    { id: 'decay' as const, labelKey: 'nav.memory.decay' }
+    { id: 'space' as const, labelKey: 'nav.memory.space' },
+    { id: 'heatmap' as const, labelKey: 'nav.memory.heatmap' }
   ]
   const roleScoped =
     view === 'archive' ||
     view === 'timeline' ||
     view === 'import' ||
-    view === 'kggraph' ||
-    view === 'assoc' ||
-    view === 'heatmap' ||
-    view === 'decay'
+    view === 'space' ||
+    view === 'heatmap'
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
-      <div className="flex items-center gap-3 border-b border-surface-inset glass-panel px-4">
+      <div className="flex items-center gap-3 border-b border-line glass-panel px-4">
         <div className="flex min-w-0 flex-1 gap-0 overflow-x-auto">
         {memoryTabs.map(({ id, labelKey }) => (
           <button key={id} type="button" onClick={() => setView(id)} className={tabCls(view === id)}>
@@ -72,10 +70,12 @@ function MemoryRouter(): JSX.Element {
       {view === 'search' && <MemoryPage />}
       {view === 'timeline' && <MemoryTimeline />}
       {view === 'import' && <ImportPage />}
-      {view === 'kggraph' && <KgGraphView />}
-      {view === 'assoc' && <AssocNetworkView />}
-      {view === 'heatmap' && <EmotionHeatmapView />}
-      {view === 'decay' && <DecayCurveView />}
+      {view === 'space' && (
+        <Suspense fallback={<div className="p-4 text-sm text-ink-muted">{t('timeline.loading')}</div>}>
+          <SpatialMemoryView />
+        </Suspense>
+      )}
+      {view === 'heatmap' && <MemoryHeatmapView />}
     </div>
   )
 }
@@ -260,11 +260,11 @@ export default function App(): JSX.Element {
         aria-hidden={theaterOpen ? true : undefined}
       >
         <NavBar tab={tab} onTab={handleTab} />
-        <div className="app-main bg-surface">
+        <div className="app-main bg-surface" data-struct={tab === 'chat' || tab === 'diary' || tab === 'gamemode' ? 'soft' : 'tech'}>
           {tab === 'chat' && (
             <div className="relative flex min-h-0 min-w-0 flex-1">
               <ChatPage key={chatResetKey} companionPanelOpen={companionPanelOpen} onToggleCompanionPanel={() => setCompanionPanelOpen((open) => !open)} />
-              {companionPanelOpen && <aside className="chat-companion-sidebar w-[280px] shrink-0 overflow-y-auto border-l border-surface-inset/80 bg-surface-raised/50" aria-label="伴侣状态">
+              {companionPanelOpen && <aside className="chat-companion-sidebar w-[280px] shrink-0 overflow-y-auto border-l border-line bg-surface-raised/50" aria-label="伴侣状态">
                 <button type="button" className="chat-copy-button" onClick={() => setCompanionPanelOpen(false)} aria-label="收起伴侣状态">收起状态面板</button>
                 <EmotionPanel />
               </aside>}

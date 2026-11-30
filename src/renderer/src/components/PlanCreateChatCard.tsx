@@ -63,7 +63,7 @@ export function PlanCreateChatCard({
             type="button"
             disabled={disabled}
             onClick={onAccept}
-            className="plan-create-chat-card__btn plan-create-chat-card__btn--primary flex-1 rounded-xl bg-accent px-4 py-2 text-sm text-white transition hover:bg-accent-hover disabled:opacity-40"
+            className="plan-create-chat-card__btn plan-create-chat-card__btn--primary flex-1 rounded-xl bg-accent px-4 py-2 text-sm text-on-accent transition hover:bg-accent-hover disabled:opacity-40"
           >
             好
           </button>

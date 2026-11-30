@@ -46,7 +46,7 @@ export function MemoryPage(): JSX.Element {
         <h1 className="text-base font-semibold text-ink">{t('viz.memoryTitle')}</h1>
         <p className="mt-0.5 text-xs text-ink-muted">{t('viz.memorySubtitle')}</p>
         {!isPrimary && (
-          <p className="mt-2 text-[11px] text-amber-200/90">
+          <p className="mt-2 text-[11px] text-warning">
             文档搜索目前是全局索引，不会按「{activeAgentName}」过滤。角色专属记忆请看「档案 / 数据 / 图谱」等页。
           </p>
         )}
@@ -66,7 +66,7 @@ export function MemoryPage(): JSX.Element {
             <button
               type="button"
               onClick={() => void runSearch()}
-              className="rounded-xl bg-accent px-4 py-2 text-sm text-white hover:bg-accent-hover"
+              className="rounded-xl bg-accent px-4 py-2 text-sm text-on-accent hover:bg-accent-hover"
             >
               {t('viz.search')}
             </button>

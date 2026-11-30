@@ -1,3 +1,4 @@
+import type { ThemeSettings, ThemeSnapshot } from '../../shared/uiTheme'
 import type { AppSettings, CompanionSuggestion, LlmProvider, PresetGender, UserSixDimensions } from '../../shared/types'
 import type { CompanionSkinBinding } from '../../shared/companionSkin'
 import type { SearchCardPayload } from '../../shared/searchCard'
@@ -1051,9 +1052,9 @@ export type AckemApi = {
   onMcBotDebug: (fn: (snapshot: McBotDebugSnapshot) => void) => void
   onWindowFocused: (fn: () => void) => void
   ui: {
-    getTheme: () => Promise<'light' | 'dark'>
-    setTheme: (mode: 'light' | 'dark') => Promise<{ ok: boolean; mode: 'light' | 'dark' }>
-    onThemeChanged: (fn: (mode: 'light' | 'dark') => void) => void
+    getTheme: () => Promise<ThemeSnapshot>
+    setTheme: (change: Partial<ThemeSettings>) => Promise<ThemeSnapshot>
+    onThemeChanged: (fn: (theme: ThemeSnapshot) => void) => void
     getLevel: () => Promise<{ level: number; petVisible: boolean }>
     showPet: () => Promise<{ ok: boolean; level: number }>
     hidePet: () => Promise<{ ok: boolean }>

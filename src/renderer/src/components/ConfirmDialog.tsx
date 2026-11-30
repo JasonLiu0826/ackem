@@ -84,8 +84,8 @@ export function ConfirmDialog({
             disabled={confirmDisabled}
             onClick={onConfirm}
             className={[
-              'flex-1 rounded-xl px-4 py-2.5 text-sm text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-              danger ? 'bg-red-500 hover:bg-red-600' : 'bg-accent hover:bg-accent-hover'
+              'flex-1 rounded-xl px-4 py-2.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+              danger ? 'bg-red-700 text-white hover:bg-red-800' : 'bg-accent text-on-accent hover:bg-accent-hover'
             ].join(' ')}
           >
             {confirmLabel}

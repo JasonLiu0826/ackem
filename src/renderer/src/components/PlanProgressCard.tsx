@@ -17,7 +17,7 @@ function stepMark(state: PlanWorkspaceProgress['deploySteps'][number]['state']):
 function stepClass(state: PlanWorkspaceProgress['deploySteps'][number]['state']): string {
   if (state === 'done') return 'text-success'
   if (state === 'active') return 'text-accent font-medium'
-  if (state === 'error') return 'text-red-400'
+  if (state === 'error') return 'text-danger'
   if (state === 'skipped') return 'text-ink-muted/60 line-through'
   return 'text-ink-muted'
 }
@@ -37,7 +37,7 @@ export function PlanProgressCard({ progress, workspaceName }: Props): JSX.Elemen
         </div>
         <span
           className={`shrink-0 text-[11px] font-medium tabular-nums ${
-            progress.deployComplete ? 'text-success' : progress.deployError ? 'text-red-400' : 'text-accent'
+            progress.deployComplete ? 'text-success' : progress.deployError ? 'text-danger' : 'text-accent'
           }`}
         >
           {progress.percent}%
@@ -66,7 +66,7 @@ export function PlanProgressCard({ progress, workspaceName }: Props): JSX.Elemen
       <p className="mb-2 text-[10px] leading-snug text-ink-muted">{progress.currentLabel}</p>
 
       {progress.deployError ? (
-        <p className="mb-2 rounded-md border border-red-500/25 bg-red-500/5 px-2 py-1.5 text-[10px] leading-relaxed text-red-400">
+        <p className="mb-2 rounded-md border border-red-500/25 bg-red-500/5 px-2 py-1.5 text-[10px] leading-relaxed text-danger">
           {progress.deployError}
         </p>
       ) : null}

@@ -28,7 +28,7 @@ export function PlanStatusCompact({ stage, progress, workspaceName }: Props): JS
             progress.deployComplete
               ? 'text-success'
               : progress.deployError
-                ? 'text-red-400'
+                ? 'text-danger'
                 : 'text-accent'
           }`}
         >
@@ -57,7 +57,7 @@ export function PlanStatusCompact({ stage, progress, workspaceName }: Props): JS
       </div>
       <p className="truncate text-[10px] text-ink-muted">{progress.currentLabel}</p>
       {progress.deployError ? (
-        <p className="mt-1.5 line-clamp-2 text-[10px] leading-snug text-red-400">{progress.deployError}</p>
+        <p className="mt-1.5 line-clamp-2 text-[10px] leading-snug text-danger">{progress.deployError}</p>
       ) : null}
     </div>
   )

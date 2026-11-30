@@ -1,8 +1,25 @@
+:root {
+  --update-bg: #000;
+  --update-ink: #ededed;
+  --update-muted: #9b9b9b;
+  --update-panel: #151515;
+  --update-line: #333;
+  background: var(--update-bg);
+}
+
+:root[data-theme='light'] {
+  --update-bg: #fff;
+  --update-ink: #000;
+  --update-muted: #5f5f5f;
+  --update-panel: #f1f1f1;
+  --update-line: #d4d4d4;
+}
+
 .updater-root {
   margin: 0;
   min-height: 100vh;
-  background: #0f0d14;
-  color: #e8e4ef;
+  background: var(--update-bg);
+  color: var(--update-ink);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -25,7 +42,7 @@
 .updater-muted {
   margin: 0;
   font-size: 12px;
-  color: #9b93a8;
+  color: var(--update-muted);
 }
 
 .updater-progress-wrap {
@@ -38,13 +55,13 @@
   display: flex;
   justify-content: space-between;
   font-size: 11px;
-  color: #b8b0c4;
+  color: var(--update-muted);
 }
 
 .updater-progress-bar {
   height: 6px;
   border-radius: 999px;
-  background: #2a2438;
+  background: var(--update-line);
   overflow: hidden;
 }
 
@@ -58,9 +75,9 @@
   flex: 1;
   min-height: 200px;
   overflow: auto;
-  border: 1px solid #2a2438;
+  border: 1px solid var(--update-line);
   border-radius: 10px;
-  background: #120f18;
+  background: var(--update-panel);
   padding: 10px 12px;
   font-size: 11px;
   line-height: 1.5;
@@ -73,7 +90,7 @@
 
 .updater-done,
 .updater-error {
-  border-top: 1px solid #2a2438;
+  border-top: 1px solid var(--update-line);
   padding-top: 10px;
   font-size: 12px;
 }
@@ -84,7 +101,7 @@
 
 .updater-done-hint {
   margin-top: 8px !important;
-  color: #cfc7da;
+  color: var(--update-ink);
 }
 
 .updater-actions {
@@ -94,9 +111,9 @@
 }
 
 .updater-btn {
-  border: 1px solid #3d3550;
-  background: #1a1624;
-  color: #e8e4ef;
+  border: 1px solid var(--update-line);
+  background: var(--update-panel);
+  color: var(--update-ink);
   border-radius: 8px;
   padding: 8px 14px;
   font-size: 12px;

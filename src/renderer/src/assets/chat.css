@@ -3,6 +3,10 @@
 .chat-page-header { min-height: 76px; flex-wrap: wrap; gap: 12px; box-shadow: none; }
 .chat-transcript { overscroll-behavior: contain; scrollbar-gutter: stable; overflow-anchor: none; }
 .chat-transcript-shell { display: flex; flex: 1; min-height: 0; position: relative; padding-left: 58px; }
+.chat-transcript-shell[data-welcome] { padding-left: 0; }
+.chat-transcript-shell[data-welcome] .chat-transcript { scrollbar-gutter: stable both-edges; }
+/* Balance the half-width of the 48px app navigation when the chat spans the window. */
+.chat-transcript-shell[data-welcome="window"] .chat-empty-state { translate: -24px 0; }
 .chat-position-rail { position: absolute; top: 50%; transform: translateY(-50%); left: 8px; width: 48px; z-index: 6; }
 .chat-position-list { position: relative; display: flex; flex-direction: column; max-height: min(70vh, 640px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: none; padding: 0; }
 .chat-position-list::-webkit-scrollbar { display: none; }
@@ -148,32 +152,14 @@
 .chat-task-progress-history > summary { cursor: pointer; padding: 2px 0; }
 .chat-task-progress-item { padding: 8px 0 8px 12px; border-left: 1px solid var(--glass-border); }
 
-/* 柔和深色阅读面：正文保持可读，辅助信息与强调色降低亮度。 */
-.theme-dark .chat-page {
-  --color-surface: #191b1e;
-  --color-surface-raised: #24272b;
-  --color-surface-inset: #2d3136;
-  --color-ink: #dfe3e7;
-  --color-ink-muted: #a7afb9;
-  --color-ink-subtle: #919ba7;
-  --color-accent: #8cc5bc;
-  --color-accent-hover: #a8d7cf;
-  --glass-bg: rgba(36, 39, 43, .9);
-  --glass-border: rgba(166, 179, 190, .16);
-  --scrollbar-track: #191b1e;
-  --scrollbar-thumb: #3b4149;
-  --scrollbar-thumb-hover: #515963;
-  background: var(--color-surface);
-  color: var(--color-ink);
-}
 .theme-dark .chat-page .chat-task-update { border-left-color: color-mix(in srgb, var(--color-accent) 55%, transparent); }
 .theme-dark .chat-page .chat-task-work-link:hover { filter: none; color: var(--color-accent-hover); }
 
 /* Shared reading hierarchy, independent of message delivery state. */
 .chat-page .chat-page-header { border-bottom: 1px solid var(--glass-border); background: var(--color-surface); }
 .chat-page .message-user { background: var(--color-surface-inset); border-color: transparent; }
-.chat-page .chat-input-wrap { background: var(--color-surface-raised); box-shadow: 0 6px 24px #00000008; }
-.chat-page .chat-send-btn { color: var(--color-surface); }
+.chat-page .chat-input-wrap { border-radius: var(--radius-large); background: var(--color-surface-raised); border-color: var(--color-control-line); box-shadow: 0 6px 24px #00000008; }
+.chat-page .chat-send-btn { color: var(--color-on-accent); }
 .chat-page .chat-send-btn:hover:not(:disabled) { transform: none; box-shadow: none; }
 .chat-page .md-content blockquote { border-left-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 5%, transparent); }
 .chat-page .chat-task-update-content { color: var(--color-ink); }

@@ -84,7 +84,7 @@ export function ChannelConfirmCard({
           </button>
           <button
             type="button"
-            className="rounded-lg bg-ink px-3 py-1.5 text-sm text-white"
+            className="rounded-lg bg-ink px-3 py-1.5 text-sm text-surface"
             onClick={() => onAccept({ cwd: dir || undefined, extensionId: picked || undefined })}
           >
             确认

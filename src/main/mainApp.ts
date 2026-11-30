@@ -1,3 +1,5 @@
+import { themeBackground } from '../shared/uiTheme'
+import { getUiTheme, themedUrl, trackThemeWindow } from './uiTheme'
 import { app, BrowserWindow, Tray, Menu, nativeImage } from 'electron'
 import { join } from 'node:path'
 import { resolvePreloadPath, resolveRendererHtml } from './outPaths'
@@ -55,7 +57,7 @@ function createWindow(): void {
     title: 'Ackem',
     icon: windowIcon.isEmpty() ? undefined : windowIcon,
     show: false,
-    backgroundColor: '#0f0d14',
+    backgroundColor: themeBackground(getUiTheme()),
     webPreferences: {
       preload: resolvePreloadPath('index.cjs'),
       contextIsolation: true,
@@ -65,6 +67,7 @@ function createWindow(): void {
   })
   mainWindow = win
   setMainWindowRef(win)
+  trackThemeWindow(win)
 
   const revealMainWindow = (reason: string) => {
     if (win.isDestroyed() || win.isVisible()) return
@@ -103,7 +106,7 @@ function createWindow(): void {
   })
 
   if (devUrl) {
-    void win.loadURL(devUrl).then(
+    void win.loadURL(themedUrl(devUrl)).then(
       () => {
         win.webContents.openDevTools({ mode: 'detach' })
       },
@@ -113,7 +116,7 @@ function createWindow(): void {
       }
     )
   } else {
-    void win.loadFile(resolveRendererHtml('index.html'))
+    void win.loadFile(resolveRendererHtml('index.html'), { query: { theme: getUiTheme() } })
   }
 }
 

@@ -60,7 +60,7 @@ export function PermanentDeleteConfirmDialog({
           />
           <span>我确认要永久删除该记忆条目</span>
         </label>
-        {error ? <p className="mt-2 text-xs text-red-400">{error}</p> : null}
+        {error ? <p className="mt-2 text-xs text-danger">{error}</p> : null}
         {block && !error ? <p className="mt-2 text-xs text-ink-muted">{block}</p> : null}
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" className="rounded-lg px-3 py-1.5 text-xs text-ink-muted hover:text-ink" onClick={onCancel}>
@@ -70,7 +70,7 @@ export function PermanentDeleteConfirmDialog({
             type="button"
             data-testid="permanent-delete-execute"
             disabled={busy || !canExecutePermanentDelete(confirmChecked, previewOk)}
-            className="rounded-lg bg-red-600/90 px-3 py-1.5 text-xs text-white disabled:opacity-40"
+            className="rounded-lg bg-red-700 px-3 py-1.5 text-xs text-white disabled:opacity-40"
             onClick={onExecute}
           >
             执行删除

@@ -883,7 +883,7 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
       className="chat-page flex h-full min-h-0 min-w-0 flex-1 flex-col bg-surface"
     >
       <AttachmentDropOverlay visible={attachmentsInput.dragging} pending={attachmentsInput.pending}/>
-      <header className="chat-page-header glass-panel flex items-center justify-between border-b border-surface-inset/60 px-6 py-3">
+      <header className="chat-page-header glass-panel flex items-center justify-between border-b border-line px-6 py-3">
         <div>
           <h1 className="font-display text-base font-semibold text-ink">
             {chattingPrimary ? 'Ackem' : activeAgentName}
@@ -955,7 +955,12 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
       <div className="flex min-h-0 flex-1">
         <div className="chat-main-column relative flex min-w-0 flex-1 flex-col">
 
-          <div className="chat-transcript-shell">
+          <div
+            className="chat-transcript-shell"
+            data-welcome={chattingPrimary && taskFeedback.rows.length === 0
+              ? (companionPanelOpen || drawer ? 'pane' : 'window')
+              : undefined}
+          >
           <ChatPositionRail scrollRef={scrollRef} rows={taskFeedback.rows} onNavigate={pauseScroll} />
           <div ref={scrollRef} className="chat-transcript min-h-0 flex-1 overflow-y-auto" role="log" aria-label="对话记录" aria-busy={busy} tabIndex={0}>
             <div ref={contentRef} className="chat-transcript-inner">
@@ -1080,7 +1085,7 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
               </div>
             )}
             {embeddingReadiness?.phase === 'degraded' && (
-              <div className="mx-auto mb-3 max-w-[920px] rounded-xl border border-surface-inset/60 bg-surface-inset/20 px-4 py-2 text-xs text-ink-muted">
+              <div className="mx-auto mb-3 max-w-[920px] rounded-xl border border-line bg-surface-inset/20 px-4 py-2 text-xs text-ink-muted">
                 {t('chat.embedding.degraded')}
               </div>
             )}
@@ -1170,7 +1175,7 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
           </div>
         </div>
         {drawer && (
-          <aside className="chat-context-drawer glass-panel shrink-0 border-l border-surface-inset/60 p-4 text-xs">
+          <aside className="chat-context-drawer glass-panel shrink-0 border-l border-line p-4 text-xs">
             <div className="mb-2 font-medium text-ink">本轮拼装（节选）</div>
             <RouteExplainPanel explain={routeExplain} />
             <pre className="max-h-[calc(100vh-220px)] overflow-auto whitespace-pre-wrap rounded-xl bg-surface-inset/30 p-3 font-mono text-[11px] text-ink-muted">

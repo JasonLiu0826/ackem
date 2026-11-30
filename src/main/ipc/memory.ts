@@ -7,7 +7,7 @@ import { createLlmJsonClient } from '../llmClient'
 import { captureEmotionalContext } from '../memory/memoryBinding'
 import type { MemoryControlCommand } from '../memory/contracts'
 import { createMemoryIpcHandlers } from './memoryIpcHandlers'
-import { FactStore, defaultFactsPath } from '../memory/factStore'
+import { FactStore, defaultFactsPath, getFactDecayLambda } from '../memory/factStore'
 import { MemoryConsolidator } from '../memory/consolidator'
 import { EpisodicStore, defaultEpisodesPath } from '../memory/episodicStore'
 import { KnowledgeGraph, defaultKgPath } from '../memory/knowledgeGraph'
@@ -89,7 +89,9 @@ export function registerMemoryIpc(): void {
     const ownerAgentId = resolveOwnerAgentId(opts?.ownerAgentId)
     const store = new FactStore(defaultFactsPath(root))
     store.load()
-    return store.listActive().filter((f) => factBelongsToOwner(f, ownerAgentId))
+    return store.listActive()
+      .filter((fact) => factBelongsToOwner(fact, ownerAgentId))
+      .map((fact) => ({ ...fact, decayLambda: getFactDecayLambda(fact) }))
   })
 
   ipcMain.handle(

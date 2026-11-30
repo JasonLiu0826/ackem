@@ -214,7 +214,7 @@ export function SocialChatView({ agent }: Props): JSX.Element {
 
       <footer className="border-t border-surface-inset/60 p-3">
         {!embeddingChatReady && (
-          <p className="mb-2 text-center text-[11px] text-amber-400/90">记忆索引预热中…</p>
+          <p className="mb-2 text-center text-[11px] text-warning">记忆索引预热中…</p>
         )}
         <div className="flex gap-2">
           <textarea
@@ -236,7 +236,7 @@ export function SocialChatView({ agent }: Props): JSX.Element {
             type="button"
             disabled={busy || !input.trim()}
             onClick={() => void send()}
-            className="self-end rounded-xl bg-accent px-4 py-2 text-sm text-white hover:bg-accent-hover disabled:opacity-40"
+            className="self-end rounded-xl bg-accent px-4 py-2 text-sm text-on-accent hover:bg-accent-hover disabled:opacity-40"
           >
             发送
           </button>

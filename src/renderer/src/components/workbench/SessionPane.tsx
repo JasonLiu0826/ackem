@@ -35,7 +35,7 @@ export function SessionPane(): JSX.Element {
     <ChatPositionRail scrollRef={pane} rows={rows} onNavigate={pause} minimumItems={2} label="工作任务定位"/>
     <div className="wb-session wb-scroll" ref={pane} data-session={task?.id} tabIndex={0}>
       <div className="wb-session-inner" ref={contentRef}>
-        {!task||!turns.length?<div className="wb-empty"><h2>{task?.pinned?'交给 AckemCode 一项任务':'写下第一句'}</h2><p>{task?.pinned?'Ackem 的指令、执行过程和结果都记录在这里。你可以随时补充要求或停止。':'写下要求即可开始。'}</p></div>:turns.map((turn,index)=>{
+        {!task||!turns.length?<div className={cx("wb-empty", task?.pinned && "wb-empty--welcome")}><h2>{task?.pinned?'交给 AckemCode 一项任务':'写下第一句'}</h2><p>{task?.pinned?'Ackem 的指令、执行过程和结果都记录在这里。你可以随时补充要求或停止。':'写下要求即可开始。'}</p></div>:turns.map((turn,index)=>{
           const owner=tasks.find(t=>t.id===turn.ownerTaskId)??task
           const first=task.pinned&&(index===0||turns[index-1].ownerTaskId!==turn.ownerTaskId)
           return <div key={`${owner.id}:${turn.id}`} data-chat-row={index*2} data-owner-task={owner.id}>

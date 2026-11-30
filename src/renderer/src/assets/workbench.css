@@ -1,19 +1,19 @@
 /* 工作页视觉系统 v1 — 见 AckemCode工作区GUI-视觉系统.md */
 
 .wb {
-  --wb-bg: #191b1e;
-  --wb-bg-2: #202327;
-  --wb-bg-3: #292d32;
-  --wb-fg: #dfe3e7;
-  --wb-muted: #a7afb9;
-  --wb-line: #353b43;
-  --wb-blue: #8cc5bc;
-  --wb-cyan: #8cc5bc;
-  --wb-link: #8cc5bc;
-  --wb-link-hover: #a8d7cf;
-  --wb-green: #8bc6a3;
-  --wb-amber: #d0b17d;
-  --wb-red: #e19b9b;
+  --wb-bg: var(--color-surface);
+  --wb-bg-2: var(--color-surface-raised);
+  --wb-bg-3: var(--color-surface-inset);
+  --wb-fg: var(--color-ink);
+  --wb-muted: var(--color-ink-muted);
+  --wb-line: var(--color-line);
+  --wb-blue: var(--color-accent-tech);
+  --wb-cyan: var(--color-accent-tech);
+  --wb-link: var(--color-accent-tech);
+  --wb-link-hover: var(--color-accent-tech-hover);
+  --wb-green: var(--color-success);
+  --wb-amber: var(--color-warning);
+  --wb-red: var(--color-danger);
   --wb-hover: color-mix(in srgb, var(--wb-blue) 8%, transparent);
   --wb-sel: color-mix(in srgb, var(--wb-blue) 15%, transparent);
   --wb-space-1: 4px;
@@ -22,10 +22,10 @@
   --wb-space-4: 16px;
   --wb-space-5: 24px;
   --wb-space-6: 40px;
-  --wb-radius-s: 6px;
-  --wb-radius-m: 10px;
-  --wb-radius-l: 16px;
-  --wb-radius-xl: 22px;
+  --wb-radius-s: var(--radius-small);
+  --wb-radius-m: var(--radius-medium);
+  --wb-radius-l: var(--radius-large);
+  --wb-radius-xl: var(--radius-large);
   --wb-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --wb-dur: 140ms;
   --wb-mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
@@ -38,9 +38,10 @@
   overflow: hidden;
   background: var(--wb-bg);
   color: var(--wb-fg);
-  color-scheme: dark;
+  color-scheme: inherit;
   font-family: 'Segoe UI Variable', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
-  font-size: 13px;
+  font-size: var(--ui-body-size);
+  line-height: var(--ui-body-leading);
   letter-spacing: -0.01em;
 }
 
@@ -142,7 +143,7 @@
   gap: var(--wb-space-2);
   height: 36px;
   border-radius: var(--wb-radius-m);
-  color: #fff;
+  color: var(--color-on-accent);
   background: var(--wb-blue);
   font-weight: 600;
   transition: filter var(--wb-dur) var(--wb-ease);
@@ -465,6 +466,11 @@
   color: var(--wb-muted);
 }
 
+/* Compensate for half the extra 40px reserved on the left for task navigation. */
+.wb-empty--welcome {
+  translate: -20px 0;
+}
+
 .wb-empty h2 {
   margin: 0 0 var(--wb-space-2);
   color: var(--wb-fg);
@@ -715,7 +721,7 @@
 
 .wb-btn.primary {
   background: var(--wb-blue);
-  color: var(--wb-bg);
+  color: var(--color-on-accent);
 }
 
 .wb-btn.danger {
@@ -919,7 +925,7 @@
   place-items: center;
   border-radius: 999px;
   background: var(--wb-blue);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .wb-send:disabled {
@@ -1038,7 +1044,7 @@
   min-width: 14px;
   border-radius: 7px;
   background: var(--wb-blue);
-  color: #fff;
+  color: var(--color-on-accent);
   font-size: 9px;
   line-height: 14px;
   text-align: center;
@@ -1569,26 +1575,10 @@
 .wb-operation[open] > summary::before { transform: rotate(90deg); }
 
 /* Match the chat theme in both appearance modes. */
-:root:not(.theme-dark) .wb {
-  color-scheme: light;
-  --wb-bg: #f7f8fa;
-  --wb-bg-2: #ffffff;
-  --wb-bg-3: #eef1f4;
-  --wb-fg: #24282e;
-  --wb-muted: #626b76;
-  --wb-line: #dce1e6;
-  --wb-blue: #28766e;
-  --wb-cyan: #28766e;
-  --wb-link: #28766e;
-  --wb-link-hover: #205f59;
-  --wb-green: #28734b;
-  --wb-amber: #8a631f;
-  --wb-red: #b34848;
-}
 .wb { scrollbar-color: var(--wb-line) var(--wb-bg); }
-.wb button.wb-side-primary, .wb button.wb-send { background: var(--wb-blue); color: var(--wb-bg); }
-.wb button.wb-send.is-stop { background: var(--wb-red); color: var(--wb-bg); }
-.wb-composer { background: var(--wb-bg-2); box-shadow: 0 6px 24px #0000000c; }
+.wb button.wb-side-primary, .wb button.wb-send { background: var(--wb-blue); color: var(--color-on-accent); }
+.wb button.wb-send.is-stop { background: var(--wb-red); color: var(--color-on-accent); }
+.wb-composer { background: var(--wb-bg-2); border-color: var(--color-control-line); }
 .wb-composer:focus-within { border-color: var(--wb-blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--wb-blue) 12%, transparent); }
 .wb :is(button, select, summary):focus-visible { outline: 2px solid var(--wb-blue); outline-offset: 3px; }
 .wb input:focus-visible { outline: 2px solid var(--wb-blue); outline-offset: 2px; }

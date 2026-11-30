@@ -116,7 +116,7 @@ export function InferenceConsentDialog({
             type="button"
             disabled={!checked || loading}
             onClick={onConfirm}
-            className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm text-white transition-colors hover:bg-accent-hover disabled:opacity-50"
+            className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-50"
           >
             {loading ? '推断中…' : '开始推断'}
           </button>

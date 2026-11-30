@@ -298,7 +298,7 @@ export function AddAgentWizard({ open, onClose, onCreated }: Props): JSX.Element
                         className={[
                           'rounded-lg px-3 py-1.5 text-xs',
                           presetId === p.presetId
-                            ? 'bg-accent text-white'
+                            ? 'bg-accent text-on-accent'
                             : 'bg-surface-inset text-ink-muted hover:text-ink',
                         ].join(' ')}
                       >
@@ -386,12 +386,12 @@ export function AddAgentWizard({ open, onClose, onCreated }: Props): JSX.Element
                     if (f) setCropFile(f)
                   }}
                 />
-                {avatarUpload && <span className="mt-1 block text-[10px] text-green-400">已裁剪</span>}
+                {avatarUpload && <span className="mt-1 block text-[10px] text-success">已裁剪</span>}
               </label>
             </div>
           )}
 
-          {error && <p className="mt-3 text-xs text-red-400">{error}</p>}
+          {error && <p className="mt-3 text-xs text-danger">{error}</p>}
 
           <div className="mt-5 flex gap-3">
             <button
@@ -405,7 +405,7 @@ export function AddAgentWizard({ open, onClose, onCreated }: Props): JSX.Element
               <button
                 type="button"
                 onClick={() => void (step === 1 ? goStep2() : goStep3())}
-                className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm text-white"
+                className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm text-on-accent"
               >
                 下一步
               </button>
@@ -414,7 +414,7 @@ export function AddAgentWizard({ open, onClose, onCreated }: Props): JSX.Element
                 type="button"
                 disabled={busy}
                 onClick={() => void submit()}
-                className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm text-white disabled:opacity-50"
+                className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm text-on-accent disabled:opacity-50"
               >
                 {busy ? '创建中…' : '创建角色'}
               </button>

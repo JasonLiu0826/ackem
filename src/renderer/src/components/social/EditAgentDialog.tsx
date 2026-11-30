@@ -232,7 +232,7 @@ export function EditAgentDialog({ open, agent, onClose, onSaved }: Props): JSX.E
               />
             </label>
           </div>
-          {error && <p className="mt-3 text-xs text-red-400">{error}</p>}
+          {error && <p className="mt-3 text-xs text-danger">{error}</p>}
           <div className="mt-5 flex gap-3">
             <button
               type="button"
@@ -245,7 +245,7 @@ export function EditAgentDialog({ open, agent, onClose, onSaved }: Props): JSX.E
               type="button"
               disabled={busy}
               onClick={() => void handleSave()}
-              className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm text-white disabled:opacity-50"
+              className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm text-on-accent disabled:opacity-50"
             >
               {busy ? '保存中…' : '保存'}
             </button>

@@ -4,7 +4,26 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ackem</title>
+    <script>
+      document.documentElement.dataset.theme =
+        new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark'
+    </script>
     <style>
+      :root {
+        --startup-bg: #000;
+        --startup-ink: #ededed;
+        --startup-muted: #9b9b9b;
+        --startup-track: #292929;
+        --startup-accent: #c4a870;
+      }
+      :root[data-theme='light'] {
+        --startup-bg: #fff;
+        --startup-ink: #000;
+        --startup-muted: #5f5f5f;
+        --startup-track: #ddd;
+        --startup-accent: #78591c;
+      }
+
       html,
       body {
         margin: 0;
@@ -12,8 +31,8 @@
         overflow: hidden;
         background:
           radial-gradient(circle at 50% 38%, rgba(196, 168, 112, 0.12), transparent 55%),
-          #0f0d14;
-        color: #e8e0d0;
+          var(--startup-bg);
+        color: var(--startup-ink);
         font-family: system-ui, 'Segoe UI', sans-serif;
       }
 
@@ -68,7 +87,7 @@
         height: 5px;
         border-radius: 999px;
         overflow: hidden;
-        background: rgba(255, 255, 255, 0.08);
+        background: var(--startup-track);
         box-shadow: 0 0 12px rgba(196, 168, 112, 0.15);
       }
 
@@ -77,7 +96,7 @@
         height: 100%;
         width: 0%;
         border-radius: inherit;
-        background: linear-gradient(90deg, rgba(196, 168, 112, 0.85), rgba(230, 210, 160, 0.95));
+        background: var(--startup-accent);
         transition: width 420ms ease-out;
       }
 
@@ -89,13 +108,13 @@
         margin: 0.55rem 0 0;
         min-height: 1.125rem;
         font-size: 0.75rem;
-        color: #a8a0b0;
+        color: var(--startup-muted);
         letter-spacing: 0.03em;
       }
 
       .pct {
         font-variant-numeric: tabular-nums;
-        color: #c4a870;
+        color: var(--startup-accent);
       }
     </style>
   </head>

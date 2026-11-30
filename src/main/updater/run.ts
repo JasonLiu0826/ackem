@@ -1,4 +1,6 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { themeBackground } from '../../shared/uiTheme'
+import { getUiTheme, themedUrl } from '../uiTheme'
 import { resolvePreloadPath, resolveRendererHtml } from '../outPaths'
 import { readUpdateJob, runUpdatePipeline, launchAckem } from '../update/pipeline'
 
@@ -23,7 +25,7 @@ function createUpdaterWindow(jobPath: string): BrowserWindow {
     minWidth: 560,
     minHeight: 420,
     title: 'Ackem Update',
-    backgroundColor: '#0f0d14',
+    backgroundColor: themeBackground(getUiTheme()),
     autoHideMenuBar: true,
     webPreferences: {
       preload: resolveUpdaterPreload(),
@@ -35,10 +37,10 @@ function createUpdaterWindow(jobPath: string): BrowserWindow {
 
   const devUrl = process.env['ELECTRON_RENDERER_URL']
   if (devUrl) {
-    void win.loadURL(`${devUrl.replace(/\/$/, '')}/updater.html?job=${encodeURIComponent(jobPath)}`)
+    void win.loadURL(themedUrl(`${devUrl.replace(/\/$/, '')}/updater.html?job=${encodeURIComponent(jobPath)}`))
   } else {
     void win.loadFile(resolveRendererHtml('updater.html'), {
-      query: { job: jobPath }
+      query: { job: jobPath, theme: getUiTheme() }
     })
   }
   return win

@@ -239,13 +239,13 @@ export function EmbeddingModelSection(): JSX.Element {
 
       {/* Error */}
       {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-danger">
           {error}
         </div>
       )}
 
       {status?.bundledMissing && status.bundledMissing.length > 0 && (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-warning">
           预装模型文件缺失（{status.bundledMissing.join('、')}）。开发环境请运行 <code className="font-mono">npm run prepare:embedding-models</code>；发行版请确认安装包完整。
         </div>
       )}

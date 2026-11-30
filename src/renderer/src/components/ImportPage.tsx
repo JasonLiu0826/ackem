@@ -254,7 +254,7 @@ export function ImportPage(): JSX.Element {
                   type="button"
                   disabled={pathsForAction().length === 0}
                   onClick={() => void openConsent('memory', pathsForAction())}
-                  className="rounded-lg bg-accent px-3 py-1.5 text-[11px] text-white hover:bg-accent-hover disabled:opacity-40"
+                  className="rounded-lg bg-accent px-3 py-1.5 text-[11px] text-on-accent hover:bg-accent-hover disabled:opacity-40"
                 >
                   解析为记忆
                 </button>
@@ -305,7 +305,7 @@ export function ImportPage(): JSX.Element {
                 type="button"
                 disabled={commitBusy}
                 onClick={() => void commitJob()}
-                className="rounded-lg bg-accent px-4 py-2 text-xs text-white hover:bg-accent-hover disabled:opacity-50"
+                className="rounded-lg bg-accent px-4 py-2 text-xs text-on-accent hover:bg-accent-hover disabled:opacity-50"
               >
                 {commitBusy ? '写入中…' : '确认写入记忆'}
               </button>

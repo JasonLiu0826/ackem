@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../lib/i18n'
-import { applyTheme, toggleTheme, resolveInitialTheme, type ThemeMode } from '../lib/theme'
+import { toggleTheme, useTheme } from '../lib/theme'
 import { useAppStore } from '../store/appStore'
 import { useUiStore } from '../store/uiStore'
 import { useChatSend } from '../hooks/useChatSend'
@@ -21,10 +21,6 @@ const THEATER_ORB_SIZE = 280
 
 const MIC_STATE_KEY = 'ackem-theater-mic-active'
 
-function readDocumentTheme(): ThemeMode {
-  return document.documentElement.classList.contains('theme-dark') ? 'dark' : 'light'
-}
-
 export function TheaterView(): JSX.Element | null {
   const open = useUiStore((s) => s.theaterOpen)
   const setOpen = useUiStore((s) => s.setTheaterOpen)
@@ -34,7 +30,7 @@ export function TheaterView(): JSX.Element | null {
   const [uiVisible, setUiVisible] = useState(true)
   const [input, setInput] = useState('')
   const [showInput, setShowInput] = useState(false)
-  const [theme, setTheme] = useState<ThemeMode>(() => resolveInitialTheme())
+  const { mode: theme } = useTheme()
   const [aro, setAro] = useState(0)
   const [aff, setAff] = useState(50)
   const chatEndRef = useRef<HTMLDivElement>(null)
@@ -74,14 +70,7 @@ export function TheaterView(): JSX.Element | null {
       return
     }
     document.documentElement.classList.add('theater-open')
-    const synced = readDocumentTheme()
-    setTheme(synced)
-    applyTheme(synced)
-
-    const obs = new MutationObserver(() => setTheme(readDocumentTheme()))
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
     return () => {
-      obs.disconnect()
       document.documentElement.classList.remove('theater-open')
     }
   }, [open])
@@ -338,7 +327,7 @@ export function TheaterView(): JSX.Element | null {
               type="button"
               title="切换主题"
               className="glass-nav-bead pointer-events-auto"
-              onClick={() => setTheme(toggleTheme(theme))}
+              onClick={() => void toggleTheme()}
             >
               <span className="nav-bead-icon" aria-hidden>
                 ◐

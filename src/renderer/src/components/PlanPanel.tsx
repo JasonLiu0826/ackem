@@ -961,7 +961,7 @@ export function PlanPanel(): JSX.Element | null {
 
                       type="button"
 
-                      className="rounded-lg border border-red-500/30 px-2 py-1.5 text-xs text-red-300 hover:border-red-400/50"
+                      className="rounded-lg border border-red-500/30 px-2 py-1.5 text-xs text-danger hover:border-red-400/50"
 
                       disabled={wsBusy}
 

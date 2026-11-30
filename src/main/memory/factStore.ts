@@ -80,6 +80,12 @@ export function effectiveDecayLambda(factLayer: FactLayer | undefined, baseLambd
   return factLayer === 'consolidated' ? Math.min(baseLambda, CONSOLIDATED_DECAY_LAMBDA) : baseLambda
 }
 
+export function getFactDecayLambda(fact: Pick<MemoryFact, 'subcategory' | 'factLayer'>): number {
+  const meta = isValidSubcategory(fact.subcategory) ? CATEGORY_META[fact.subcategory] : undefined
+  return effectiveDecayLambda(fact.factLayer, meta?.decayLambda ?? 0.005)
+}
+
+
 function mostRestrictivePrivacy(
   a?: MemoryFact['privacyLevel'],
   b?: MemoryFact['privacyLevel']
@@ -485,8 +491,7 @@ export class FactStore {
   private computeDecayedScore(f: MemoryFact): number {
     const now = Date.now()
     const days = Math.max(0, (now - new Date(f.createdAt).getTime()) / 86400000)
-    const meta = isValidSubcategory(f.subcategory) ? CATEGORY_META[f.subcategory as Subcategory] : null
-    const lambda = effectiveDecayLambda(f.factLayer, meta?.decayLambda ?? 0.005)
+    const lambda = getFactDecayLambda(f)
     return f.weight * Math.exp(-lambda * days) * f.selfRelevance
   }
 
