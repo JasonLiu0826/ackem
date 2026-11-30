@@ -1,6 +1,6 @@
 import { PERMISSION_LABELS } from '../../../shared/openforuPermissions'
 import { t } from '../lib/i18n'
-import { renderMarkdown } from './md'
+import { MarkdownContent } from './MarkdownContent'
 import {
   canToggleExtension,
   canRemoveUserExtension,
@@ -199,10 +199,9 @@ export function ExtensionDetailPanel({
       )}
 
       {item.readme && (
-        <div
-          className="prose prose-sm mt-4 max-w-none text-ink"
-          dangerouslySetInnerHTML={{ __html: renderMarkdown(item.readme) }}
-        />
+        <div className="mt-4 text-ink">
+          <MarkdownContent source={item.readme} />
+        </div>
       )}
       {canRemove && (
         <p className="mt-3 text-[11px] text-ink-muted">

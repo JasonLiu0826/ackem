@@ -3,7 +3,7 @@ import { t } from '../lib/i18n'
 import type { PlanSummary } from '../../../shared/planSession'
 import type { PlanArtifactDeployStatus } from '../../../shared/planArtifact'
 import { planSummaryToMarkdown } from '../../../shared/planUi'
-import { renderMarkdown } from './md'
+import { MarkdownContent } from './MarkdownContent'
 
 type Props = {
   summary: PlanSummary
@@ -32,10 +32,7 @@ export function PlanSummaryCard({
   const isPreview = variant === 'preview'
   const confirmDisabled = busy || !canConfirm || artifactStatus?.kind === 'undecided'
   const confirmLabel = artifactStatus?.confirmButtonLabel ?? '确认方案，准备生成'
-  const summaryTableHtml = useMemo(() => {
-    const md = planSummaryToMarkdown(summary)
-    return md ? renderMarkdown(md) : ''
-  }, [summary])
+  const summaryMarkdown = useMemo(() => planSummaryToMarkdown(summary), [summary])
 
   return (
     <div
@@ -73,10 +70,10 @@ export function PlanSummaryCard({
         </div>
       )}
 
-      {summaryTableHtml ? (
-        <div
-          className="plan-md-content plan-summary-table [&_table]:my-0 [&_div:first-child]:my-0"
-          dangerouslySetInnerHTML={{ __html: summaryTableHtml }}
+      {summaryMarkdown ? (
+        <MarkdownContent
+          source={summaryMarkdown}
+          className="plan-md-content plan-summary-table"
         />
       ) : null}
 

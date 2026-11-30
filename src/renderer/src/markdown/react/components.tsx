@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Components } from 'react-markdown'
 import { useMarkdownHost } from './MarkdownProvider'
+import { loadHighlighter, MD_THEME } from '../theme/shiki'
+import { MdMermaid } from './Mermaid'
 
 type BasicProps = { children?: ReactNode; className?: string; node?: unknown }
 
@@ -87,13 +89,70 @@ function MdPre(props: BasicProps): JSX.Element {
   )
 }
 
-function MdCode(props: BasicProps): JSX.Element {
+function MdHighlighted(props: {
+  code: string
+  lang: string
+  className?: string
+  fallback: ReactNode
+}): JSX.Element {
+  const [html, setHtml] = useState<string | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    setHtml(null)
+    void loadHighlighter()
+      .then((highlighter) => {
+        if (!alive) return
+        try {
+          const full = highlighter.codeToHtml(props.code, { lang: props.lang, theme: MD_THEME })
+          const open = full.indexOf('<code')
+          const start = full.indexOf('>', open) + 1
+          const end = full.lastIndexOf('</code>')
+          if (start > 0 && end > start) setHtml(full.slice(start, end))
+        } catch {
+          /* 语言未收录：保持纯文本，不报错 */
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [props.code, props.lang])
+
+  if (html === null) return <code className={props.className}>{props.fallback}</code>
+  return (
+    <code
+      className={[props.className, 'md-code'].filter(Boolean).join(' ')}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  )
+}
+
+function MdCode(props: BasicProps & { streaming?: boolean }): JSX.Element {
   const text = textOf(props.children)
   const isFenced = props.className?.includes('language-') === true
+  const lang = props.className?.match(/language-([\w-]+)/)?.[1]
   const isTree =
     props.className?.includes('language-tree') === true || /(^|\n)\s*[├└]──/.test(text)
 
   if (isTree) return <code className="md-tree">{props.children as ReactNode}</code>
+
+  // 图表是异步重活：流式期间先显示源码，消息结束后再画
+  if (lang === 'mermaid' && !props.streaming) {
+    return <MdMermaid code={text.replace(/\n$/, '')} />
+  }
+
+  if (isFenced && lang && !props.streaming) {
+    return (
+      <MdHighlighted
+        code={text.replace(/\n$/, '')}
+        lang={lang}
+        className={props.className}
+        fallback={props.children as ReactNode}
+      />
+    )
+  }
+
   if (isFenced) return <code className={props.className}>{props.children as ReactNode}</code>
   return <code className="md-inline-code">{props.children as ReactNode}</code>
 }
@@ -184,11 +243,11 @@ function MdImage(props: BasicProps & { alt?: string; src?: string }): JSX.Elemen
   )
 }
 
-export function buildComponents(overrides?: Partial<Components>): Components {
+export function buildComponents(overrides?: Partial<Components>, streaming = false): Components {
   return {
     a: MdLink as Components['a'],
     pre: MdPre as Components['pre'],
-    code: MdCode as Components['code'],
+    code: ((props: BasicProps) => <MdCode {...props} streaming={streaming} />) as Components['code'],
     table: MdTable as Components['table'],
     img: MdImage as Components['img'],
     ...overrides

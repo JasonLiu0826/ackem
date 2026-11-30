@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { t } from '../lib/i18n'
 import { useAppStore } from '../store/appStore'
 import { SUB_LABEL, subLabel } from './memory-viz/tokens'
+import { MarkdownContent } from './MarkdownContent'
 
 type ArchiveFile = { path: string; name: string; isDir: boolean; size: number }
 
@@ -206,21 +207,23 @@ export function ArchivePage(): JSX.Element {
                 >打开目录</button>
               </div>
               <div
-                className="prose prose-sm max-w-none"
-                dangerouslySetInnerHTML={{ __html: renderMarkdown(content) }}
+                className="max-w-none"
                 onClick={(e) => {
+                  // 档案里的相对链接指向同目录下的文档，就地打开而不是走外链
                   const target = e.target as HTMLElement
                   if (target.tagName === 'A') {
-                    e.preventDefault()
                     const href = target.getAttribute('href')
-                    if (href) {
+                    if (href && !/^[a-z]+:/i.test(href)) {
+                      e.preventDefault()
                       const domain = href.split('/')[0]
                       setExpanded(prev => new Set([...prev, domain]))
                       openFile(href)
                     }
                   }
                 }}
-              />
+              >
+                <MarkdownContent source={content} />
+              </div>
             </div>
           )}
         </div>
@@ -239,23 +242,4 @@ function formatRelative(iso: string): string {
   if (hr < 24) return `${hr} 小时前`
   const d = Math.floor(hr / 24)
   return `${d} 天前`
-}
-
-function renderMarkdown(md: string): string {
-  return md
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/^### (.+)$/gm, '<h3 class="text-sm font-semibold text-ink mt-4 mb-2">$1</h3>')
-    .replace(/^## (.+)$/gm, '<h2 class="text-base font-semibold text-ink mt-6 mb-3 border-b pb-1">$1</h2>')
-    .replace(/^# (.+)$/gm, '<h1 class="text-lg font-bold text-ink mt-6 mb-4">$1</h1>')
-    .replace(/^> (.+)$/gm, '<blockquote class="text-xs text-ink-muted border-l-2 border-surface-inset pl-3 my-2">$1</blockquote>')
-    .replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold">$1</strong>')
-    .replace(/\*(.+?)\*/g, '<em>$1</em>')
-    .replace(/`([^`]+)`/g, '<code class="bg-surface-raised px-1 rounded text-xs">$1</code>')
-    .replace(/^---$/gm, '<hr class="my-4 border-surface-inset" />')
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a class="text-accent underline cursor-pointer" href="$2">$1</a>')
-    .replace(/^- (.+)$/gm, '<li class="text-sm text-ink ml-4">$1</li>')
-    .replace(/\n\n/g, '</p><p class="text-sm text-ink leading-relaxed my-2">')
-    .replace(/^/, '<p class="text-sm text-ink leading-relaxed my-2">')
-    .replace(/$/, '</p>')
-    .replace(/<p[^>]*><\/p>/g, '')
 }

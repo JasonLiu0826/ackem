@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { t } from '../lib/i18n'
 import type { PlanChoiceOption } from '../../../shared/planUi'
 import { isPlanConfirmChoice } from '../../../shared/planUi'
-import { renderInline } from './md'
+import { renderInlineToHtml } from '../markdown'
 
 type Props = {
   options: PlanChoiceOption[]
@@ -42,12 +42,12 @@ export function PlanChoiceCards({
               <div className="min-w-0 flex-1">
                 <p
                   className="text-[13px] font-medium leading-snug text-ink [&_strong]:font-semibold"
-                  dangerouslySetInnerHTML={{ __html: renderInline(opt.title) }}
+                  dangerouslySetInnerHTML={{ __html: renderInlineToHtml(opt.title) }}
                 />
                 {opt.body && (
                   <p
                     className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-ink-muted [&_strong]:font-semibold"
-                    dangerouslySetInnerHTML={{ __html: renderInline(opt.body) }}
+                    dangerouslySetInnerHTML={{ __html: renderInlineToHtml(opt.body) }}
                   />
                 )}
               </div>

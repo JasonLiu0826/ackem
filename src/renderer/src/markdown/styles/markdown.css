@@ -486,3 +486,36 @@
   overflow-x: auto;
   overflow-y: hidden;
 }
+
+/* ── Mermaid 流程图 ── */
+.md-root .md-mermaid {
+  margin: 0.75em 0;
+  padding: 0.75em;
+  border: 1px solid var(--md-line);
+  border-radius: var(--md-radius-m);
+  background: var(--md-surface-raised);
+  overflow-x: auto;
+}
+
+.md-root .md-mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.md-root .md-mermaid--error pre {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: var(--md-font-mono);
+  font-size: 0.85em;
+}
+
+.md-root .md-mermaid--error p {
+  margin: 0.4em 0 0;
+  color: var(--md-danger);
+  font-size: 0.85em;
+}
+
+/* shiki 高亮后 code 里是行内 span，块级行为交给 pre */
+.md-root .md-pre pre code.md-code {
+  display: block;
+}

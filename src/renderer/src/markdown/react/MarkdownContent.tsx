@@ -63,7 +63,10 @@ export function MarkdownContent({
     [streaming, featureKey]
   )
 
-  const resolved = useMemo(() => buildComponents(components), [components])
+  const resolved = useMemo(
+    () => buildComponents(components, streaming === true),
+    [components, streaming]
+  )
 
   // 大纲只在长文出现，且默认收起，避免短消息里抢注意力
   const outline = useMemo(() => {

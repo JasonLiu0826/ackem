@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { t } from '../lib/i18n'
-import { renderMarkdown } from './md'
+import { MarkdownContent } from './MarkdownContent'
 
 type DiaryEntry = { date: string; path: string; size: number; type: string; tier?: string; gapHours?: number }
 
@@ -228,10 +228,9 @@ export function DiaryPage(): JSX.Element {
                 </span>
               )}
             </div>
-            <div
-              className="mt-3 diary-content"
-              dangerouslySetInnerHTML={{ __html: renderMarkdown(content) }}
-            />
+            <div className="mt-3 diary-content">
+              <MarkdownContent source={content} />
+            </div>
           </div>
         )}
       </div>

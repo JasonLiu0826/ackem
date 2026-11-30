@@ -9,7 +9,8 @@ import { useAppStore } from '../store/appStore'
 
 import { isOpenForUConfigured, OPENFORU_NOT_CONFIGURED_MSG } from '../../../shared/openforuConfig'
 
-import { renderMarkdown, renderInline } from './md'
+import { renderInlineToHtml } from '../markdown'
+import { MarkdownContent } from './MarkdownContent'
 
 import { PlanStatusCompact } from './PlanStatusCompact'
 
@@ -61,40 +62,21 @@ type PlanMsg = { role: 'user' | 'assistant'; content: string }
 
 
 function PlanMessageBody({ role, content }: { role: PlanMsg['role']; content: string }): JSX.Element {
-
-  const html = useMemo(
-
-    () => (role === 'assistant' ? renderMarkdown(content) : ''),
-
-    [role, content]
-
-  )
-
-
-
   if (role === 'user') {
+    // 用户消息始终按纯文本呈现，不渲染 markdown
     return (
-      <div
-        className="font-sans text-[13px] leading-relaxed text-ink [&_strong]:font-semibold"
-        dangerouslySetInnerHTML={{ __html: renderInline(content) }}
-      />
+      <div className="whitespace-pre-wrap font-sans text-[13px] leading-relaxed text-ink [&_strong]:font-semibold">
+        {content}
+      </div>
     )
   }
 
-
-
   return (
-
-    <div
-
-      className="plan-md-content font-sans text-ink [&_code]:text-accent/90 [&_h3:first-child]:mt-0 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_pre_code]:text-ink"
-
-      dangerouslySetInnerHTML={{ __html: html }}
-
+    <MarkdownContent
+      source={content}
+      className="plan-md-content font-sans text-ink"
     />
-
   )
-
 }
 
 
