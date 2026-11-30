@@ -83,7 +83,9 @@ export function stripRepeatedPrefix(previous: string, appended: string): string 
   const next = appended
 
   if (next.trimStart().startsWith(prev) && prev.length > 20) {
-    return next.trimStart().slice(prev.length)
+    const remainder = next.trimStart().slice(prev.length)
+    if (remainder.trim()) return remainder
+    return appended
   }
 
   // 去掉与上文末尾重叠的部分（至少 4 字，且上文足够长，避免误伤短句）
@@ -91,7 +93,11 @@ export function stripRepeatedPrefix(previous: string, appended: string): string 
     const max = Math.min(prev.length, next.length, 400)
     for (let size = max; size >= 4; size--) {
       if (prev.endsWith(next.slice(0, size))) {
-        return next.slice(size)
+        const remainder = next.slice(size)
+        // 整段都被判成重叠时必须放弃剥离：
+        // "复述用户消息"这类任务里，回复本身就是用户消息的结尾。
+        if (remainder.trim()) return remainder
+        return appended
       }
     }
   }

@@ -73,7 +73,9 @@ export async function readOpenAiReplyWithContinuation(
 
     // 续写常见故障：模型把已经输出过的内容又吐一遍。先剥重复前缀再拼接。
     let cleaned = stripRepeatedPrefix(text, segment)
-    if (lastUserText) cleaned = stripRepeatedPrefix(lastUserText, cleaned)
+    // 只有"续写"才需要剥离用户原话；首轮绝不能按用户消息去剥，
+    // 否则"逐字复述用户消息"这类任务会被整条删空。
+    if (lastUserText && continuation > 0) cleaned = stripRepeatedPrefix(lastUserText, cleaned)
     text = collapseDuplicateTail(text + cleaned)
 
     // 上游有时以 "stop" 结束但正文明显没写完，不能只看 finishReason。
