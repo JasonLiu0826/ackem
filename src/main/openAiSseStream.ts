@@ -135,6 +135,7 @@ export async function readOpenAiChatCompletionStream(
   webContents: WebContents,
   res: Response,
   options: {
+    suppressStreamStart?: boolean
     streamToUi?: boolean
     /** 句与句之间插入展示间隔（默认 0.9s） */
     pacedSentences?: boolean
@@ -157,7 +158,7 @@ export async function readOpenAiChatCompletionStream(
 
   let streamStarted = false
   const onStreamStart = () => {
-    if (streamStarted) return
+    if (streamStarted || options.suppressStreamStart) return
     if (pacedSentences) return
     streamStarted = true
     notifyChatStreamStart(webContents)

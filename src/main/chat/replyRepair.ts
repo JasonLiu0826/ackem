@@ -76,31 +76,16 @@ export function collapseDuplicateTail(text: string): string {
  * 续写时模型经常把已经输出过的内容再吐一遍。
  * 优先剥离"整段重来"，其次剥离与上文重叠的尾部。
  */
-export function stripRepeatedPrefix(previous: string, appended: string): string {
-  if (!previous || !appended) return appended
+export function continuationDelta(previous: string, segment: string): string {
+  if (!previous || !segment) return segment
+  if (segment === previous) return ''
+  if (previous.length > 20 && segment.startsWith(previous)) return segment.slice(previous.length)
 
-  const prev = previous.trimEnd()
-  const next = appended
-
-  if (next.trimStart().startsWith(prev) && prev.length > 20) {
-    const remainder = next.trimStart().slice(prev.length)
-    if (remainder.trim()) return remainder
-    return appended
-  }
-
-  // 去掉与上文末尾重叠的部分（至少 4 字，且上文足够长，避免误伤短句）
-  if (prev.length > 8) {
-    const max = Math.min(prev.length, next.length, 400)
+  if (previous.length > 8) {
+    const max = Math.min(previous.length, segment.length, 400)
     for (let size = max; size >= 4; size--) {
-      if (prev.endsWith(next.slice(0, size))) {
-        const remainder = next.slice(size)
-        // 整段都被判成重叠时必须放弃剥离：
-        // "复述用户消息"这类任务里，回复本身就是用户消息的结尾。
-        if (remainder.trim()) return remainder
-        return appended
-      }
+      if (previous.endsWith(segment.slice(0, size))) return segment.slice(size)
     }
   }
-
-  return appended
+  return segment
 }

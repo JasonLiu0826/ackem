@@ -1,6 +1,6 @@
 import type { WebContents } from 'electron'
 import { readOpenAiChatCompletionStream, type ToolCallAcc } from './openAiSseStream'
-import { collapseDuplicateTail, looksIncomplete, stripRepeatedPrefix } from './chat/replyRepair'
+import { collapseDuplicateTail, looksIncomplete, continuationDelta } from './chat/replyRepair'
 
 /** A bounded prose continuation within the same reply; never replays tool execution. */
 export async function readOpenAiReplyWithContinuation(
@@ -19,14 +19,6 @@ export async function readOpenAiReplyWithContinuation(
   const toolAcc = options.toolAcc
   let text = ''
   let responseTruncated = false
-
-  // 续写重来时，模型有时会从「用户最后一条消息」开始重念，这里一并剥掉
-  const messageList = (requestBody.messages ?? []) as Array<{ role?: string; content?: unknown }>
-  const lastUserText = [...messageList]
-    .reverse()
-    .find((message) => message.role === 'user' && typeof message.content === 'string')?.content as
-    | string
-    | undefined
 
   for (let continuation = 0; continuation <= 2; continuation++) {
     const request =
@@ -60,23 +52,49 @@ export async function readOpenAiReplyWithContinuation(
     }
 
     let finishReason = ''
-    const segment = await readOpenAiChatCompletionStream(webContents, res, {
-      streamToUi: options.streamToUi,
-      pacedSentences: false,
-      signal: options.signal,
-      toolAcc,
-      onTextDelta: options.onTextDelta,
-      onFinish: (reason) => {
-        finishReason = reason
+    const resuming = continuation > 0 && text.length > 0
+    const segmentTools = continuation === 0 ? toolAcc : new Map<number, ToolCallAcc>()
+    let buffered = ''
+    const publishContinuation = (segment: string): string => {
+      const delta = continuationDelta(text, collapseDuplicateTail(segment))
+      if (delta.trim() && !options.signal?.aborted) {
+        options.onTextDelta?.(delta)
+        if (options.streamToUi) webContents.send('chat:chunk', delta)
       }
-    })
+      return delta
+    }
 
-    // 续写常见故障：模型把已经输出过的内容又吐一遍。先剥重复前缀再拼接。
-    let cleaned = stripRepeatedPrefix(text, segment)
-    // 只有"续写"才需要剥离用户原话；首轮绝不能按用户消息去剥，
-    // 否则"逐字复述用户消息"这类任务会被整条删空。
-    if (lastUserText && continuation > 0) cleaned = stripRepeatedPrefix(lastUserText, cleaned)
-    text = collapseDuplicateTail(text + cleaned)
+    let segment: string
+    try {
+      segment = await readOpenAiChatCompletionStream(webContents, res, {
+        streamToUi: options.streamToUi && !resuming,
+        suppressStreamStart: resuming,
+        pacedSentences: false,
+        signal: options.signal,
+        toolAcc: segmentTools,
+        onTextDelta: resuming ? delta => { buffered += delta } : options.onTextDelta,
+        onFinish: reason => { finishReason = reason }
+      })
+    } catch (error) {
+      if (resuming && buffered && !options.signal?.aborted && !text.startsWith(buffered)) {
+        publishContinuation(buffered)
+      }
+      throw error
+    }
+    options.signal?.throwIfAborted()
+    if (continuation > 0 && segmentTools.size) {
+      throw new Error('续写中收到意外工具调用，已停止生成。')
+    }
+    if (toolAcc.size && finishReason === 'tool_calls') {
+      return { text: segment, truncated: false }
+    }
+    if (resuming) {
+      const delta = publishContinuation(segment)
+      if (!delta.trim()) break // No progress: keep the previous incomplete state.
+      text += delta
+    } else {
+      text = segment
+    }
 
     // 上游有时以 "stop" 结束但正文明显没写完，不能只看 finishReason。
     responseTruncated = finishReason === 'length' || looksIncomplete(text)
@@ -86,5 +104,5 @@ export async function readOpenAiReplyWithContinuation(
     if (continuation < 2) webContents.send('chat:status', '回答较长，正在接着生成…')
   }
 
-  return { text: collapseDuplicateTail(text), truncated: responseTruncated }
+  return { text, truncated: responseTruncated }
 }
