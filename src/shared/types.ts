@@ -46,6 +46,14 @@ export type CompanionSuggestion = {
 export const INFERENCE_CONSENT_VERSION = 1
 
 export type AppSettings = {
+  /** 已注册的模型槽位：最多 5 文本 + 3 图片。为空时由旧版单模型字段合成。 */
+  chatModels?: import('./reasoning').ModelProfile[]
+  /** 主聊天当前使用的文本模型 id。 */
+  activeChatModelId?: string
+  /** 主聊天思考档位；默认 off（简单交流不思考）。 */
+  chatThinkingLevel?: import('./reasoning').ReasoningLevel
+  /** 工作页思考档位；默认 high，阶段三接入内核后生效。 */
+  workbenchThinkingLevel?: import('./reasoning').ReasoningLevel
   /** Internal coordination policy; normal task controls remain input and stop. */
   taskPolicy?: {maxAttempts?:number;maxDurationMs?:number;maxModelCallsPerAttempt?:number;notificationIntervalMs?:number;stopConfirmationMs?:number;maxContextTokens?:number;maxCostUsd?:number}
   updateChannel?: import('./updateTypes').UpdateChannel

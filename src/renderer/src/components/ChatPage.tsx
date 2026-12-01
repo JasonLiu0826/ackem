@@ -1,3 +1,5 @@
+import { ModelThinkingControl } from './model-control'
+import { useModelThinking } from '../hooks/useModelThinking'
 import {AttachmentMenu} from './AttachmentMenu'
 import {useAttachmentInput} from '../hooks/useAttachmentInput'
 import {ChatFiles,AttachmentTray,AttachmentDropOverlay} from './ChatAttachments'
@@ -80,6 +82,8 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
   const activeAgentId = useAppStore((s) => s.activeAgentId)
   const activeAgentName = useAppStore((s) => s.activeAgentName)
   const chattingPrimary = isPrimaryAgent(activeAgentId)
+  const modelThinking = useModelThinking()
+  const showThinkingControl = Boolean(chattingPrimary && modelThinking.models.length > 0)
   const agentHistoryOpts = useMemo(
     () => (chattingPrimary ? undefined : { targetAgentId: activeAgentId }),
     [chattingPrimary, activeAgentId]
@@ -1128,7 +1132,7 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
             )}
 
             <AttachmentTray images={images} files={files} onRemove={path=>{setFiles(prev=>prev.filter(f=>f.path!==path));setImages(prev=>prev.filter(i=>i.path!==path))}}/>
-            <div className="chat-input-wrap mx-auto flex max-w-[920px] gap-2 p-1.5">
+            <div className="chat-input-wrap mx-auto flex max-w-[920px] gap-2 p-1.5" data-thinking-toolbar={showThinkingControl || undefined}>
               <AttachmentMenu disabled={attachmentsInput.pending} onSelect={kind=>void attachmentsInput.select(kind)}/>
               <textarea
                 ref={inputRef}
@@ -1159,7 +1163,7 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
               <button
                 type="button"
                 className={[
-                  'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-muted',
+                  'chat-mic-btn inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-muted',
                   voice.micActive ? 'bg-cyan-500/15 text-cyan-600' : ''
                 ].join(' ')}
                 title={voice.micActive ? '关掉麦克风' : '语音输入'}
@@ -1186,6 +1190,15 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
               >
                 <IconMic width={16} height={16} />
               </button>
+              {showThinkingControl && (
+                <ModelThinkingControl
+                  models={modelThinking.models}
+                  activeModelId={modelThinking.activeModelId}
+                  level={modelThinking.level}
+                  onModelChange={modelThinking.setModel}
+                  onLevelChange={modelThinking.setLevel}
+                />
+              )}
               {busy && streamStarted ? <button type="button" className="chat-send-btn chat-stop-btn" aria-label="停止生成" title="停止生成" disabled={stopping}
                 onClick={() => {
                   stoppedRef.current = true

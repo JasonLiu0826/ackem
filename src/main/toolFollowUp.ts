@@ -1,3 +1,4 @@
+import { chatReasoningParams, chatRequestSettings } from './chat/reasoningRequest'
 import { openAiOutputTokenParams } from '../shared/outputTokens'
 // [toolFollowUp] — 工具执行后的第二轮 LLM 请求体
 // 不用 assistant+tool_calls 协议，避免 DeepSeek 等 thinking 模型要求回传 reasoning_content 导致 400
@@ -104,10 +105,11 @@ export function buildToolFollowUpRequestBody(
       messages.push({ role: 'user', content: extraUserSuffix.trim() })
     }
   }
+  const followSettings = chatRequestSettings(settings)
   return {
-    model: settings.model,
+    model: followSettings.model,
     messages,
     stream: true,
-    ...openAiOutputTokenParams(settings)
+    ...chatReasoningParams(followSettings), ...openAiOutputTokenParams(followSettings)
   }
 }

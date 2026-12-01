@@ -1,3 +1,4 @@
+import { chatReasoningParams, chatRequestSettings } from './chat/reasoningRequest'
 import { executeOpenAiToolBatch } from './chat/executeOpenAiTools'
 import { openAiOutputTokenParams } from '../shared/outputTokens'
 import {contextPublicationFence} from './chat/contextPublicationFence'
@@ -163,7 +164,9 @@ async function streamChatCompletionCore(
     return streamAnthropicMessages(webContents, body, dataRoot, externalSignal)
   }
   const messages = body.messages as unknown[]
-  const url = resolveChatCompletionsUrl(settings)
+  // 当前选中的模型决定 URL 与 model id；密钥、超时等仍沿用全局设置。
+  const chatSettings = chatRequestSettings(settings)
+  const url = resolveChatCompletionsUrl(chatSettings)
   const controller = new AbortController()
   const onExternalAbort = () => controller.abort()
   if (externalSignal?.aborted) controller.abort()
@@ -188,10 +191,10 @@ async function streamChatCompletionCore(
   const toolsOpts: ToolsPayloadOptions = { settings }
   const streamRound1ToUi = !useKnowledgeCard && !usePlanDocumentCard
   const reqBody: Record<string, unknown> = {
-    model: settings.model,
+    model: chatSettings.model,
     messages,
     stream: true,
-    ...openAiOutputTokenParams(settings)
+    ...chatReasoningParams(chatSettings), ...openAiOutputTokenParams(chatSettings)
   }
   // 主动策略 Loop：intensityMod 调制温度（0.5~1.5 乘到基线 0.6）
   const intensityMod = typeof body.intensityMod === 'number' ? body.intensityMod : 1.0
@@ -354,7 +357,7 @@ async function streamChatCompletionCore(
 
     const streamLlmRound = async (streamToUi: boolean): Promise<string> => {
       const result = await readOpenAiReplyWithContinuation(webContents, url, reqBody, {
-        headers: buildLlmHeaders(settings), signal: controller.signal, streamToUi, toolAcc
+        headers: buildLlmHeaders(chatSettings), signal: controller.signal, streamToUi, toolAcc
       })
       responseTruncated = result.truncated
       return result.text
@@ -434,7 +437,7 @@ async function streamChatCompletionCore(
           userTaskFrame
         )
         const result = await readOpenAiReplyWithContinuation(webContents, url, followReq, {
-          headers: buildLlmHeaders(settings), signal: controller.signal, streamToUi: true,
+          headers: buildLlmHeaders(chatSettings), signal: controller.signal, streamToUi: true,
           toolAcc: new Map(), onTextDelta: text => { followUpPartial += text }
         })
         responseTruncated = result.truncated

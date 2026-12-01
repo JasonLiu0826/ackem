@@ -1,3 +1,4 @@
+import { chatReasoningParams } from './reasoningRequest'
 import type { AppSettings } from '../settings'
 import { WAVE_INTER_BUBBLE_GAP_MS } from '../../shared/wavePlan'
 import type { WaveEndpoint } from './waveEndpoint'
@@ -223,6 +224,7 @@ export async function streamOpenAiAsSentenceBubbles(
     headers: endpoint.headers,
     body: JSON.stringify({
       model: endpoint.model,
+      ...(!endpoint.isLocal && chatReasoningParams(settings)),
       messages,
       stream: true,
       max_tokens: endpoint.maxTokens,

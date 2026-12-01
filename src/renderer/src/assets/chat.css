@@ -160,3 +160,22 @@
 .chat-page .chat-task-update-content { color: var(--color-ink); }
 
 .chat-page { background: var(--color-surface); color: var(--color-ink); }
+
+
+/* Primary-chat composer: text on its own row; bottom row = attach, model/thinking, spacer, mic, send. */
+.chat-page .chat-input-wrap[data-thinking-toolbar] {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  row-gap: 0;
+}
+.chat-input-wrap[data-thinking-toolbar] textarea {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  width: 100%;
+  min-width: 0;
+}
+.chat-input-wrap[data-thinking-toolbar] > .chat-attachment-menu { grid-column: 1; }
+.chat-input-wrap[data-thinking-toolbar] > .mc-root { grid-column: 2; min-width: 0; }
+.chat-input-wrap[data-thinking-toolbar] > .chat-mic-btn { grid-column: 4; }
+.chat-input-wrap[data-thinking-toolbar] > .chat-send-btn { grid-column: 5; }

@@ -1,0 +1,508 @@
+/*
+ * 模型 + 深度思考控件样式。
+ *
+ * 只消费宿主主题变量（--color-*），并提供 --mc-* 覆盖点；
+ * 不写死颜色，因此在聊天页、浅色主题和工作页里都能保持一致的观感。
+ */
+
+.mc-root {
+  --mc-ink: var(--mc-ink-override, var(--color-ink, #ededed));
+  --mc-muted: var(--mc-muted-override, var(--color-ink-muted, #9b9b9b));
+  --mc-line: var(--mc-line-override, var(--color-line, #1f1f1f));
+  --mc-surface: var(--mc-surface-override, var(--color-surface-raised, #0b0b0b));
+  --mc-inset: var(--mc-inset-override, var(--color-surface-inset, #151515));
+  --mc-accent: var(--mc-accent-override, var(--color-accent, #86beee));
+  --mc-on-accent: var(--mc-accent-ink-override, var(--color-on-accent, #050505));
+  /* Max 档的紫色流光 */
+  --mc-max-1: #7545ce;
+  --mc-max-2: #a16be8;
+  --mc-max-3: #e0c7ff;
+  --mc-max-solid: #8756dc;
+  --mc-max-ink: #d4b5ff;
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mc-root[data-surface='workbench'] {
+  font-size: 12px;
+}
+
+.mc-root button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* ── 模型座位 ── */
+.mc-seat {
+  position: relative;
+  flex: none;
+}
+
+.mc-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 176px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  color: var(--mc-muted);
+  font-size: 12px;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.mc-trigger:hover:not(:disabled) {
+  background: var(--mc-inset);
+  color: var(--mc-ink);
+}
+
+.mc-trigger:focus-visible,
+.mc-think:focus-visible,
+.mc-level:focus-visible,
+.mc-trigger:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--mc-accent) 65%, transparent);
+  outline-offset: 2px;
+}
+
+.mc-trigger:disabled,
+.mc-think:disabled,
+.mc-level:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.mc-model-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mc-ink);
+  font-weight: 500;
+}
+
+.mc-caret {
+  font-size: 9px;
+  opacity: 0.7;
+}
+
+.mc-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  width: min(320px, calc(100vw - 40px));
+  max-height: min(400px, 62vh);
+  padding: 12px 14px;
+  border: 1px solid var(--mc-line);
+  border-radius: 16px;
+  background: var(--mc-surface);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  color: var(--mc-ink);
+}
+
+.mc-menu-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px 8px;
+}
+
+.mc-menu-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mc-menu-id {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono, 'Cascadia Mono', Consolas, monospace);
+  font-size: 10px;
+  color: var(--mc-muted);
+}
+
+.mc-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--mc-muted) 45%, transparent) transparent;
+}
+
+.mc-menu-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.mc-menu-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mc-menu-list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mc-muted) 40%, transparent);
+}
+
+.mc-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 5px 6px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  text-align: left;
+  color: var(--mc-ink);
+}
+
+.mc-menu-item:hover {
+  background: var(--mc-inset);
+}
+
+.mc-check {
+  width: 12px;
+  font-size: 10px;
+  color: var(--mc-accent);
+}
+
+.mc-item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-item-meta {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono, 'Cascadia Mono', Consolas, monospace);
+  font-size: 9px;
+  color: var(--mc-muted);
+}
+
+/* ── 深度思考开关 ── */
+.mc-divider {
+  width: 1px;
+  height: 14px;
+  flex: none;
+  margin: 0 2px;
+  background: var(--mc-line);
+}
+
+.mc-think {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  padding: 4px 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--mc-muted);
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.mc-think:hover:not(:disabled) {
+  background: var(--mc-inset);
+  color: var(--mc-ink);
+}
+
+.mc-think[aria-checked='true'] {
+  color: var(--mc-ink);
+}
+
+.mc-think[data-locked='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.mc-track {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  border: 1px solid var(--mc-line);
+  border-radius: 999px;
+  background: var(--mc-inset);
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.mc-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--mc-muted);
+  transition: transform 160ms ease, background 160ms ease;
+}
+
+.mc-think[aria-checked='true'] .mc-track {
+  border-color: color-mix(in srgb, var(--mc-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--mc-accent) 14%, transparent);
+}
+
+.mc-think[aria-checked='true'] .mc-thumb {
+  transform: translateX(12px);
+  background: var(--mc-accent);
+}
+
+/* ── 档位入口 ── */
+.mc-effort {
+  position: relative;
+  flex: none;
+}
+
+.mc-level {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 58px;
+  padding: 3px 8px;
+  border: 1px solid var(--mc-line);
+  border-radius: 999px;
+  background: var(--mc-inset);
+  font-size: 11px;
+  color: var(--mc-ink);
+}
+
+.mc-level[hidden] {
+  display: inline-flex;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.mc-level:hover {
+  border-color: color-mix(in srgb, var(--mc-accent) 45%, var(--mc-line));
+}
+
+.mc-level[data-max='true'] {
+  border-color: color-mix(in srgb, var(--mc-max-solid) 45%, var(--mc-line));
+  background: color-mix(in srgb, var(--mc-max-solid) 14%, transparent);
+  color: var(--mc-max-ink);
+}
+
+/* ── 思考强度面板 ── */
+.mc-pop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  width: min(300px, calc(100vw - 40px));
+  padding: 14px;
+  border: 1px solid var(--mc-line);
+  border-radius: 16px;
+  background: var(--mc-surface);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  color: var(--mc-ink);
+}
+
+.mc-pop-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mc-pop-title {
+  font-size: 12px;
+  color: var(--mc-muted);
+}
+
+.mc-pop-desc {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.mc-slider {
+  position: relative;
+  height: 40px;
+  margin: 8px 0 0;
+}
+
+.mc-track-bar {
+  position: absolute;
+  inset: 8px 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--mc-accent) var(--mc-progress, 0%),
+    var(--mc-line) var(--mc-progress, 0%)
+  );
+}
+
+.mc-slider[data-max='true'] .mc-track-bar {
+  background: var(--mc-max-solid);
+}
+
+.mc-slider[data-max='true'] .mc-track-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 200%;
+  background: linear-gradient(110deg, var(--mc-max-1), var(--mc-max-2), var(--mc-max-3), var(--mc-max-2), var(--mc-max-1));
+  background-size: 50% 100%;
+  animation: mc-effort-flow 3.2s linear infinite;
+}
+
+.mc-dots {
+  position: absolute;
+  inset: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.mc-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--mc-ink) 45%, transparent);
+}
+
+.mc-slider input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.mc-slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mc-ink);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.mc-slider[data-max='true'] input::-webkit-slider-thumb {
+  background: #fff;
+  box-shadow: 0 0 14px rgba(196, 147, 255, 0.63);
+}
+
+.mc-slider input:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--mc-accent) 70%, transparent);
+  outline-offset: 3px;
+  border-radius: 999px;
+}
+
+.mc-stops {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.mc-stops button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 40px;
+  padding: 5px 2px;
+  border-radius: 9px;
+  font-size: 11px;
+  color: var(--mc-muted);
+}
+
+.mc-stops button:hover {
+  background: var(--mc-inset);
+  color: var(--mc-ink);
+}
+
+.mc-stops button[data-selected='true'] {
+  color: var(--mc-ink);
+  font-weight: 600;
+}
+
+.mc-stops button small {
+  font-size: 9px;
+  font-weight: 400;
+  color: var(--mc-muted);
+}
+
+.mc-stops button[data-max='true'][data-selected='true'] {
+  color: var(--mc-max-ink);
+}
+
+.mc-particles {
+  position: absolute;
+  inset: 0 14px 0 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.mc-particles i {
+  position: absolute;
+  left: 0;
+  top: var(--mc-particle-y);
+  width: 100%;
+  height: 2px;
+  opacity: 0;
+  animation: mc-effort-particle 2.7s linear infinite;
+  animation-delay: var(--mc-particle-delay);
+}
+
+.mc-particles i::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #f5eaff;
+  box-shadow: 0 0 5px 1px rgba(224, 185, 255, 0.69);
+}
+
+.mc-particles i::after {
+  content: '';
+  position: absolute;
+  left: 100%;
+  top: 1px;
+  width: 16px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(224, 185, 255, 0.69), transparent);
+}
+
+@keyframes mc-effort-flow {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes mc-effort-particle {
+  0% { transform: translateX(0); opacity: 0; }
+  8% { opacity: 0.9; }
+  65% { opacity: 0.7; }
+  100% { transform: translateX(-100%); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-slider[data-max='true'] .mc-track-bar::after {
+    animation: none;
+  }
+  .mc-particles {
+    display: none;
+  }
+}

@@ -3,6 +3,8 @@ import { dirname, join } from 'node:path'
 import { app, safeStorage } from 'electron'
 
 import type { AppSettings, DataRootMode, LlmProvider, PresetGender } from '../shared/types'
+import { isReasoningLevel } from '../shared/reasoning'
+import { normalizeModelProfiles, resolveModelSettings } from '../shared/models'
 import { clampOpenForUTemperature, OPENFORU_DEFAULT_MAX_TOKENS } from '../shared/openforuConfig'
 export type { AppSettings, DataRootMode, LlmProvider, PresetGender }
 
@@ -23,6 +25,9 @@ const defaultSettings: AppSettings = {
   outputTokensAuto: true,
   anthropicMaxTokens: 8192,
   model: 'gpt-4o-mini',
+  chatModels: [],
+  chatThinkingLevel: 'off',
+  workbenchThinkingLevel: 'high',
   timeoutMs: 120_000,
   ageConfirmed18: false,
   adultContentMode: false,
@@ -185,20 +190,48 @@ function migrateWorkSettings<T extends Partial<AppSettings>>(input: T): T {
   return result
 }
 
+/**
+ * 模型与思考档位的迁移。
+ *
+ * 老用户没有 `chatModels` 时，用旧的单一 OpenAI 兼容配置合成第一个槽位；
+ * 老版本的 `mainChatThinking` 迁移为 `chatThinkingLevel`。
+ * 聊天默认关闭思考，工作页默认 High。
+ */
+function migrateModelSettings(settings: AppSettings): AppSettings {
+  const raw = settings as AppSettings & { mainChatThinking?: unknown }
+  const legacyThinking = isReasoningLevel(raw.mainChatThinking) ? raw.mainChatThinking : undefined
+  const chatThinkingLevel = isReasoningLevel(settings.chatThinkingLevel)
+    ? settings.chatThinkingLevel
+    : legacyThinking ?? 'off'
+  const workbenchThinkingLevel = isReasoningLevel(settings.workbenchThinkingLevel)
+    ? settings.workbenchThinkingLevel
+    : 'high'
+  const { models, activeChatModelId } = resolveModelSettings(settings)
+  const { mainChatThinking: _legacy, ...rest } = raw
+  void _legacy
+  return {
+    ...rest,
+    chatModels: normalizeModelProfiles(models),
+    activeChatModelId,
+    chatThinkingLevel,
+    workbenchThinkingLevel,
+  }
+}
+
 function normalizeSettingsFile(parsed: SettingsFile): AppSettings {
   const openaiApiKey = resolveStoredKey(parsed, '_encryptedApiKey', 'openaiApiKey')
   const ackemcodeApiKey = resolveStoredKey(parsed, '_encryptedAckemcodeApiKey', 'ackemcodeApiKey')
   const { _encryptedApiKey: _drop, _encryptedAckemcodeApiKey: _dropCode, ...rest } = migrateWorkSettings(parsed)
   void _drop
   void _dropCode
-  return {
+  return migrateModelSettings({
     ...defaultSettings,
     ...rest,
     openaiApiKey,
     ackemcodeApiKey,
     asyncMultiMessageEnabled: false,
     openforuMaxTokens: OPENFORU_DEFAULT_MAX_TOKENS
-  } as AppSettings
+  } as AppSettings)
 }
 
 function sealSecret(args: {
