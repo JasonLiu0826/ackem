@@ -153,6 +153,27 @@ contextBridge.exposeInMainWorld('ackem', {
   }> => ipcRenderer.invoke('canon:creator-memory:get'),
   setSettings: (patch: Partial<AppSettings>): Promise<AppSettings> =>
     ipcRenderer.invoke('settings:set', patch),
+  models: {
+    list: (): Promise<import('../shared/models').IpcResult<import('../shared/models').ModelsSnapshot>> =>
+      ipcRenderer.invoke('models:list'),
+    upsert: (
+      input: import('../shared/models').ModelUpsertInput
+    ): Promise<import('../shared/models').IpcResult<import('../shared/models').ModelsSnapshot>> =>
+      ipcRenderer.invoke('models:upsert', input),
+    remove: (
+      id: string
+    ): Promise<import('../shared/models').IpcResult<import('../shared/models').ModelsSnapshot>> =>
+      ipcRenderer.invoke('models:remove', id),
+    setDefault: (
+      scope: import('../shared/models').ModelDefaultScope,
+      id: string
+    ): Promise<import('../shared/models').IpcResult<import('../shared/models').ModelsSnapshot>> =>
+      ipcRenderer.invoke('models:set-default', scope, id),
+    test: (
+      input: import('../shared/models').ModelTestInput
+    ): Promise<import('../shared/models').IpcResult<import('../shared/models').ModelTestResult>> =>
+      ipcRenderer.invoke('models:test', input)
+  },
   getDataRoot: (): Promise<{ path: string; relativePath: string; mode: string; databasePath: string }> =>
     ipcRenderer.invoke('data:getRoot'),
   ensureLayout: (): Promise<{ path: string }> => ipcRenderer.invoke('data:ensureLayout'),

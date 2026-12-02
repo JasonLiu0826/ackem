@@ -44,6 +44,8 @@ export interface ModelProfile {
   baseUrl: string
   /** 厂商侧 model id。 */
   model: string
+  /** 凭证存储中的密钥引用；缺省表示回退到全局 key。 */
+  credentialId?: string
   reasoning: ReasoningCapability
   contextWindow?: number
   vision?: boolean

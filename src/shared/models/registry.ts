@@ -112,6 +112,10 @@ export function normalizeModelProfile(input: unknown): ModelProfile | null {
     label,
     baseUrl,
     model,
+    credentialId:
+      typeof raw.credentialId === 'string' && raw.credentialId.trim()
+        ? raw.credentialId.trim()
+        : undefined,
     reasoning: kind === 'image'
       ? capabilityForStyle('none')
       : normalizeCapability(raw.reasoning, raw.style ?? fallbackStyle),

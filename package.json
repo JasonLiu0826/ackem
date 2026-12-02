@@ -13,6 +13,8 @@
     "typecheck": "npm run typecheck:web",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
     "check:md": "node scripts/check-markdown-boundary.mjs",
+    "check:arch": "node scripts/check-arch.mjs",
+    "check": "npm run typecheck && npm run check:arch",
     "prepare:embedding-models": "node scripts/download-embedding-models.mjs",
     "build:launcher": "node scripts/build-launcher.mjs",
     "dist:green": "node scripts/build-launcher.mjs && node scripts/build-green-release.mjs",

@@ -375,6 +375,22 @@ export type AckemApi = {
   getCanon: () => Promise<AckemCanonInfo>
   getCreatorMemory: () => Promise<CreatorMemoryUiBundle>
   setSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>
+  models: {
+    list: () => Promise<import('../../shared/models').IpcResult<import('../../shared/models').ModelsSnapshot>>
+    upsert: (
+      input: import('../../shared/models').ModelUpsertInput
+    ) => Promise<import('../../shared/models').IpcResult<import('../../shared/models').ModelsSnapshot>>
+    remove: (
+      id: string
+    ) => Promise<import('../../shared/models').IpcResult<import('../../shared/models').ModelsSnapshot>>
+    setDefault: (
+      scope: import('../../shared/models').ModelDefaultScope,
+      id: string
+    ) => Promise<import('../../shared/models').IpcResult<import('../../shared/models').ModelsSnapshot>>
+    test: (
+      input: import('../../shared/models').ModelTestInput
+    ) => Promise<import('../../shared/models').IpcResult<import('../../shared/models').ModelTestResult>>
+  }
   getDataRoot: () => Promise<{ path: string; relativePath: string; mode: string; databasePath: string }>
   ensureLayout: () => Promise<{ path: string }>
   openDataFolder: () => Promise<void>

@@ -31,6 +31,7 @@ import { registerCodePartIpc } from './ipc/codePart'
 import { registerWebSearchIpc } from './ipc/webSearch'
 import { registerWorkbenchIpc } from './ipc/workbench'
 import { registerTaskIpc } from './ipc/tasks'
+import { registerModelIpc } from './ipc/models'
 
 import { registerSurfaceIpc } from './extensionSurfaceHost'
 import { ensureVoiceIpc } from './extensions/plugins/builtin/tool/tts-voice/bootstrap'
@@ -106,6 +107,7 @@ export function registerIpc(): void {
   registerExtensionIpc(extCoordinator)
   registerOpenForUIpc()
   registerDataIpc()
+  registerModelIpc()
   registerUpdateIpc()
   registerChatIpc()
   registerMemoryIpc()

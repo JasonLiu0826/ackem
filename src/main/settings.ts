@@ -1,11 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { app, safeStorage } from 'electron'
+import { app } from 'electron'
 
 import type { AppSettings, DataRootMode, LlmProvider, PresetGender } from '../shared/types'
 import { isReasoningLevel } from '../shared/reasoning'
 import { normalizeModelProfiles, resolveModelSettings } from '../shared/models'
 import { clampOpenForUTemperature, OPENFORU_DEFAULT_MAX_TOKENS } from '../shared/openforuConfig'
+import { decryptSecret, encryptSecret, isSecretEncryptionAvailable } from './security/safeStorageCodec'
+import { writeFileAtomic } from './storage/atomicWrite'
 export type { AppSettings, DataRootMode, LlmProvider, PresetGender }
 
 type SettingsFile = AppSettings & {
@@ -124,26 +126,6 @@ function legacySettingsPaths(): string[] {
   ]
 }
 
-function encryptionAvailable(): boolean {
-  try {
-    return safeStorage.isEncryptionAvailable()
-  } catch {
-    return false
-  }
-}
-
-function decryptKey(encrypted: string): string {
-  try {
-    return safeStorage.decryptString(Buffer.from(encrypted, 'base64'))
-  } catch {
-    return ''
-  }
-}
-
-function encryptKey(plain: string): string {
-  return safeStorage.encryptString(plain).toString('base64')
-}
-
 function readRawSettingsFile(path: string): SettingsFile | null {
   try {
     if (!existsSync(path)) return null
@@ -159,8 +141,8 @@ function resolveStoredKey(
   plainField: 'openaiApiKey' | 'ackemcodeApiKey'
 ): string {
   const encrypted = parsed[encryptedField]
-  if (encrypted && encryptionAvailable()) {
-    return decryptKey(encrypted)
+  if (encrypted && isSecretEncryptionAvailable()) {
+    return decryptSecret(encrypted) ?? ''
   }
   if (encrypted) {
     return ''
@@ -246,8 +228,8 @@ function sealSecret(args: {
   const keyInput = patchValue !== undefined ? patchValue : currentPlain
   const trimmedKey = (keyInput || '').trim()
 
-  if (trimmedKey && trimmedKey !== ENCRYPTED_PLACEHOLDER && encryptionAvailable()) {
-    merged[encryptedField] = encryptKey(trimmedKey)
+  if (trimmedKey && trimmedKey !== ENCRYPTED_PLACEHOLDER && isSecretEncryptionAvailable()) {
+    merged[encryptedField] = encryptSecret(trimmedKey) ?? undefined
     merged[plainField] = ENCRYPTED_PLACEHOLDER
     return
   }
@@ -256,8 +238,8 @@ function sealSecret(args: {
     if (stored) {
       merged[encryptedField] = stored
       merged[plainField] = ENCRYPTED_PLACEHOLDER
-    } else if (currentPlain && encryptionAvailable()) {
-      merged[encryptedField] = encryptKey(currentPlain)
+    } else if (currentPlain && isSecretEncryptionAvailable()) {
+      merged[encryptedField] = encryptSecret(currentPlain) ?? undefined
       merged[plainField] = ENCRYPTED_PLACEHOLDER
     } else if (currentPlain) {
       delete merged[encryptedField]
@@ -273,9 +255,8 @@ function sealSecret(args: {
 }
 
 function writeSettingsFile(parsed: SettingsFile): void {
-  const p = settingsPath()
-  mkdirSync(dirname(p), { recursive: true })
-  writeFileSync(p, JSON.stringify(parsed, null, 2), 'utf-8')
+  // 原子替换：崩溃时不会留下半截 JSON
+  writeFileAtomic(settingsPath(), JSON.stringify(parsed, null, 2))
 }
 
 function migrateLegacySettingsIfNeeded(currentRaw: SettingsFile | null): SettingsFile | null {

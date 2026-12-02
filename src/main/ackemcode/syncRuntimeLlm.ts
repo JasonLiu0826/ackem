@@ -10,7 +10,7 @@ export type RuntimeLlmSync = {
   reason?: string
 }
 
-type LlmTriple = { apiBaseUrl: string; apiKey: string; model: string }
+export type LlmTriple = { apiBaseUrl: string; apiKey: string; model: string }
 
 function isRealKey(key: string): boolean {
   const k = key.trim()
@@ -52,6 +52,18 @@ function writeStandalone(path: string, llm: LlmTriple): void {
     ),
     'utf8'
   )
+}
+
+/** 内核运行时配置文件的唯一路径计算方式。 */
+export function kernelStandalonePath(codeRoot: string): string {
+  const override = process.env.ACKEMCODE_DATA_DIR?.trim()
+  if (override && !isAbsolute(override)) throw new Error('ACKEMCODE_DATA_DIR must be an absolute path')
+  return join(override ? resolve(override) : join(codeRoot, 'data'), 'settings.standalone.json')
+}
+
+/** 供模型注册服务复用：直接写内核运行时配置。 */
+export function writeKernelStandalone(codeRoot: string, llm: LlmTriple): void {
+  writeStandalone(kernelStandalonePath(codeRoot), llm)
 }
 
 function activeChatBase(s: AppSettings): string {
@@ -139,9 +151,7 @@ function fromEnvFile(codeRoot: string): LlmTriple | null {
  * 两边都没有真密钥时，保留已有文件，再试环境变量。
  */
 export function syncRuntimeLlm(codeRoot: string): RuntimeLlmSync {
-  const override = process.env.ACKEMCODE_DATA_DIR?.trim()
-  if (override && !isAbsolute(override)) throw new Error('ACKEMCODE_DATA_DIR must be an absolute path')
-  const dest = join(override ? resolve(override) : join(codeRoot, 'data'), 'settings.standalone.json')
+  const dest = kernelStandalonePath(codeRoot)
   const existing = readStandalone(dest)
   let settings: AppSettings | null = null
   try {
