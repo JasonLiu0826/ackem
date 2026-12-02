@@ -18,4 +18,5 @@ export {
   normalizeModelProfiles,
   resolveModelSettings,
   slotUsage,
+  workbenchModels,
 } from './registry'

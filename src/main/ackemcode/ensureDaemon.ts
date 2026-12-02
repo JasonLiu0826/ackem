@@ -81,13 +81,15 @@ async function startDaemon():Promise<{ok:boolean;reason?:string}>{
   }
 
   if(!existsSync(tsx))return {ok:false,reason:'AckemCode 缺少 tsx 运行依赖，请修复内核安装'}
+  // The desktop Vite runtime and kernel tsx loader ship different esbuild versions.
+  const { ESBUILD_BINARY_PATH: _desktopEsbuild, ...kernelEnv } = process.env
   const child = spawn(process.execPath, [tsx, entry], {
     cwd: codeRoot,
     detached: false,
     stdio: 'ignore',
     windowsHide: true,
     env: {
-      ...process.env,
+      ...kernelEnv,
       ACKEMCODE_PORT: String(DEFAULT_PORT),
       ELECTRON_RUN_AS_NODE: '1'
     }

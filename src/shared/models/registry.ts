@@ -205,6 +205,22 @@ export function resolveModelSettings(settings: ModelSettingsSlice): ResolvedMode
   return { models, activeChatModelId }
 }
 
+/** Workbench slots use the credential configured for their endpoint. */
+export function workbenchModels(settings: ModelSettingsSlice & {
+  ackemcodeIndependentLlm?: boolean
+  ackemcodeBaseUrl?: string
+  anthropicBaseUrl?: string
+}): ModelProfile[] {
+  const chatUrl = settings.llmProvider === 'anthropic'
+    ? settings.anthropicBaseUrl || 'https://api.anthropic.com/v1'
+    : settings.openaiBaseUrl || 'https://api.deepseek.com'
+  const endpoint = settings.ackemcodeIndependentLlm && settings.ackemcodeBaseUrl
+    ? settings.ackemcodeBaseUrl : chatUrl
+  return resolveModelSettings(settings).models.filter(profile =>
+    profile.kind === 'chat' && profile.baseUrl.replace(/\/+$/, '') === endpoint.replace(/\/+$/, '')
+  )
+}
+
 /** 当前选中的文本模型；没有则返回 null。 */
 export function activeChatProfile(settings: ModelSettingsSlice): ModelProfile | null {
   const { models, activeChatModelId } = resolveModelSettings(settings)

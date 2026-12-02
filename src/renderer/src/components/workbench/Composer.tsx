@@ -30,7 +30,7 @@ export function Composer(props: { task: WorkbenchTask }): JSX.Element {
   const task = props.task
   const [longTermOpen,setLongTermOpen]=useState(false)
   const busy = !!task.runtimeQueue?.length||canStopWorkbenchTask(task)
-  const [menu, setMenu] = useState<'plus' | 'trust' | 'mode' | 'model' | null>(null)
+  const [menu, setMenu] = useState<'plus' | 'trust' | 'mode' | 'model' | 'effort' | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
   useDismiss(!!menu, closeMenu, rootRef)
@@ -110,7 +110,7 @@ export function Composer(props: { task: WorkbenchTask }): JSX.Element {
             <button type="button" className={cx('wb-pill','wb-mode-trigger',task.executionMode==='plan'&&'is-plan',menu==='mode'&&'is-open')} aria-label="工作模式" aria-haspopup="menu" aria-expanded={menu==='mode'} onClick={() => setMenu(menu==='mode'?null:'mode')}>{task.executionMode==='plan'?'Plan 模式':'Agent 模式'}</button>
             <button type="button" className={cx('wb-pill', trust.cls)} onClick={() => setMenu(menu === 'trust' ? null : 'trust')}>{trust.label}</button>
           <span className="wb-bar-spacer" />
-          <ModelSettings task={task} open={menu==='model'} onToggle={() => setMenu(menu==='model'?null:'model')} onClose={closeMenu}/>
+          <ModelSettings task={task} panel={menu === 'model' || menu === 'effort' ? menu : null} onToggle={next => setMenu(menu === next ? null : next)} onClose={closeMenu}/>
           <button
             type="button"
             className={cx('wb-pill', 'is-mic', voice.micActive && 'is-on')}

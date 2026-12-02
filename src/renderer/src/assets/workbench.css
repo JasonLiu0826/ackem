@@ -895,6 +895,21 @@
 .wb-model-current { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; color:var(--wb-fg); }
 .wb-effort-label { display:flex; justify-content:space-between; font-size:11px; color:var(--wb-muted); gap:8px; }
 .wb-effort-label span { color:var(--wb-fg); }
+.wb-model-control { display:inline-flex; align-items:center; gap:4px; }
+.wb button.wb-model-trigger { justify-content:space-between; width:clamp(85px, 12vw, 176px); }
+.wb button.wb-effort-chip { border:1px solid var(--wb-line); border-radius:999px; padding:3px 8px; font-size:11px; }
+.wb button.wb-effort-chip.is-max { color:var(--wb-accent, var(--wb-blue)); }
+.wb-picker { width:min(320px, calc(100vw - 64px)); padding:12px; }
+.wb-picker header, .wb-picker-list button { display:flex; align-items:center; gap:7px; }
+.wb-picker header { justify-content:space-between; padding:0 4px 8px; font-size:12px; }
+.wb-picker-list { max-height:38vh; overflow-y:auto; }
+.wb-picker-group { display:block; padding:8px 6px 3px; font-size:10px; color:var(--wb-muted); }
+.wb .wb-picker-list button { width:100%; padding:6px; border-radius:8px; font-size:12px; text-align:left; }
+.wb-picker-list button:is(:hover,:focus-visible) { background:var(--wb-bg-3); }
+.wb-picker-list button span { flex:0 0 12px; color:var(--wb-blue); }
+.wb-picker b, .wb-picker code { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wb-picker b { font-weight:normal; }
+.wb-picker code { margin-left:auto; color:var(--wb-muted); font-size:10px; }
 .wb-effort-slider { position:relative; height:40px; margin:6px 0 0; }
 .wb-effort-track { position:absolute; inset:8px 0; border-radius:999px; background:linear-gradient(to right,#397cec var(--effort-progress),#484b52 var(--effort-progress)); }
 .wb-effort-dots { position:absolute; inset:0 12px; display:flex; justify-content:space-between; align-items:center; }

@@ -50,6 +50,7 @@ export type AppSettings = {
   chatModels?: import('./reasoning').ModelProfile[]
   /** 主聊天当前使用的文本模型 id。 */
   activeChatModelId?: string
+  workbenchModelId?: string
   /** 主聊天思考档位；默认 off（简单交流不思考）。 */
   chatThinkingLevel?: import('./reasoning').ReasoningLevel
   /** 工作页思考档位；默认 high，阶段三接入内核后生效。 */

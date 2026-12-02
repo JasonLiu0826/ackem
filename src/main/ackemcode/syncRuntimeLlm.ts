@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { workbenchModels } from '../../shared/models'
 import { loadSettings, type AppSettings } from '../settings'
 
 export type RuntimeLlmSync = {
@@ -151,14 +152,12 @@ export function syncRuntimeLlm(codeRoot: string): RuntimeLlmSync {
 
   if (settings) {
     const own = fromAckemCodeSettings(settings)
-    if (own) {
-      writeStandalone(dest, own)
-      return { ok: true, source: 'ackemcode' }
-    }
-    const app = fromAppSettings(settings)
-    if (app) {
-      writeStandalone(dest, app)
-      return { ok: true, source: 'app' }
+    const connection = own ?? fromAppSettings(settings)
+    if (connection) {
+      const slot = workbenchModels({ ...settings, ackemcodeIndependentLlm: Boolean(own) })
+        .find(profile => profile.id === settings.workbenchModelId)
+      writeStandalone(dest, slot ? { ...connection, model: slot.model } : connection)
+      return { ok: true, source: own ? 'ackemcode' : 'app' }
     }
   }
 
