@@ -1,5 +1,6 @@
 // Search results become one ordinary Markdown answer, never a separate brief card.
 import { chatReasoningParams, chatRequestSettings } from '../../../../../chat/reasoningRequest'
+import { resolveChatApiKey } from '../../../../../models/credentials'
 import type { WebContents } from 'electron'
 import type { AppSettings } from '../../../../../settings'
 import type { SearchResult } from './search'
@@ -41,7 +42,8 @@ export async function synthesizeSearchExperience(settings: AppSettings, context:
     try {
       if (opts?.webContents && (settings.llmProvider ?? 'openai') === 'openai') {
         const chatSettings = chatRequestSettings(settings)
-        const result = await readOpenAiReplyWithContinuation(opts.webContents, resolveChatCompletionsUrl(chatSettings), { model: chatSettings.model, messages, stream: true, ...chatReasoningParams(chatSettings), ...openAiOutputTokenParams(chatSettings) }, { headers: buildLlmHeaders(chatSettings), signal: AbortSignal.timeout(settings.timeoutMs || 120_000), streamToUi: true, toolAcc: new Map() })
+        const chatApiKey = await resolveChatApiKey(chatSettings)
+        const result = await readOpenAiReplyWithContinuation(opts.webContents, resolveChatCompletionsUrl(chatSettings), { model: chatSettings.model, messages, stream: true, ...chatReasoningParams(chatSettings), ...openAiOutputTokenParams(chatSettings) }, { headers: buildLlmHeaders(chatSettings, chatApiKey), signal: AbortSignal.timeout(settings.timeoutMs || 120_000), streamToUi: true, toolAcc: new Map() })
         answer = result.text.trim() + (result.truncated ? '\n\n*回答尚未完整结束。*' : '')
       } else {
         const result = await createLlmJsonClient(settings).chatCompletionJsonDetailed({ messages, temperature: 0.5, ...(settings.outputTokensAuto === false ? { max_tokens: settings.anthropicMaxTokens } : {}) })

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { workbenchModels } from '../../shared/models'
+import { resolveWorkbenchModel } from '../models/credentials'
 import { loadSettings, type AppSettings } from '../settings'
 
 export type RuntimeLlmSync = {
@@ -163,10 +163,21 @@ export function syncRuntimeLlm(codeRoot: string): RuntimeLlmSync {
   if (settings) {
     const own = fromAckemCodeSettings(settings)
     const connection = own ?? fromAppSettings(settings)
+    const { profile: slot, apiKey: slotKey } = resolveWorkbenchModel(settings)
+    // 优先按"选中模型"写完整三元组（URL + key + model），不再只替换 model 字段
+    if (slot) {
+      const apiKey = slotKey ?? connection?.apiKey ?? ''
+      if (apiKey) {
+        writeKernelStandalone(codeRoot, {
+          apiBaseUrl: slot.baseUrl,
+          apiKey,
+          model: slot.model
+        })
+        return { ok: true, source: slotKey ? 'app' : own ? 'ackemcode' : 'app' }
+      }
+    }
     if (connection) {
-      const slot = workbenchModels({ ...settings, ackemcodeIndependentLlm: Boolean(own) })
-        .find(profile => profile.id === settings.workbenchModelId)
-      writeStandalone(dest, slot ? { ...connection, model: slot.model } : connection)
+      writeStandalone(dest, connection)
       return { ok: true, source: own ? 'ackemcode' : 'app' }
     }
   }

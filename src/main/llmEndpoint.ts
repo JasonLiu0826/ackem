@@ -49,11 +49,11 @@ export function resolveChatCompletionsUrl(settings: AppSettings): string {
   return `${raw.replace(/\/+$/, '')}/chat/completions`
 }
 
-export function buildLlmHeaders(settings: AppSettings): Record<string, string> {
+export function buildLlmHeaders(settings: AppSettings, apiKeyOverride?: string): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json'
   }
-  const key = (settings.openaiApiKey || '').trim()
+  const key = (apiKeyOverride ?? settings.openaiApiKey ?? '').trim()
   if (key) {
     const mode = settings.apiKeyHeaderMode ?? 'bearer'
     if (mode === 'x-api-key') {

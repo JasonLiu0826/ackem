@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useWorkbenchStore, type EffortLevel, type WorkbenchTask } from '../../store/workbenchStore'
 import { cx } from './ui/cx'
-import { workbenchModels } from '../../../../shared/models'
+import { resolveModelSettings } from '../../../../shared/models'
 import { useAppStore } from '../../store/appStore'
 import { useDismiss } from './ui/useDismiss'
 
@@ -17,7 +17,7 @@ export function ModelSettings({ task, panel, onToggle, onClose }: { task: Workbe
   const [model, setModel] = useState('')
   const [error, setError] = useState('')
   const settings = useAppStore(state => state.settings)
-  const models = workbenchModels(settings ?? {})
+  const models = resolveModelSettings(settings ?? {}).models.filter(profile => profile.kind === 'chat')
   const selected = models.find(profile => profile.id === settings?.workbenchModelId)
   const [saving, setSaving] = useState(false)
   async function selectModel(id: string): Promise<void> {

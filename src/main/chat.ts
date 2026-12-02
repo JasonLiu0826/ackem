@@ -1,4 +1,5 @@
 import { chatReasoningParams, chatRequestSettings } from './chat/reasoningRequest'
+import { resolveChatApiKey } from './models/credentials'
 import { executeOpenAiToolBatch } from './chat/executeOpenAiTools'
 import { openAiOutputTokenParams } from '../shared/outputTokens'
 import {contextPublicationFence} from './chat/contextPublicationFence'
@@ -166,6 +167,8 @@ async function streamChatCompletionCore(
   const messages = body.messages as unknown[]
   // 当前选中的模型决定 URL 与 model id；密钥、超时等仍沿用全局设置。
   const chatSettings = chatRequestSettings(settings)
+  // 密钥按模型凭证解析；没有单独凭证时回退全局 key
+  const chatApiKey = await resolveChatApiKey(chatSettings)
   const url = resolveChatCompletionsUrl(chatSettings)
   const controller = new AbortController()
   const onExternalAbort = () => controller.abort()
@@ -357,7 +360,7 @@ async function streamChatCompletionCore(
 
     const streamLlmRound = async (streamToUi: boolean): Promise<string> => {
       const result = await readOpenAiReplyWithContinuation(webContents, url, reqBody, {
-        headers: buildLlmHeaders(chatSettings), signal: controller.signal, streamToUi, toolAcc
+        headers: buildLlmHeaders(chatSettings, chatApiKey), signal: controller.signal, streamToUi, toolAcc
       })
       responseTruncated = result.truncated
       return result.text
@@ -437,7 +440,7 @@ async function streamChatCompletionCore(
           userTaskFrame
         )
         const result = await readOpenAiReplyWithContinuation(webContents, url, followReq, {
-          headers: buildLlmHeaders(chatSettings), signal: controller.signal, streamToUi: true,
+          headers: buildLlmHeaders(chatSettings, chatApiKey), signal: controller.signal, streamToUi: true,
           toolAcc: new Map(), onTextDelta: text => { followUpPartial += text }
         })
         responseTruncated = result.truncated

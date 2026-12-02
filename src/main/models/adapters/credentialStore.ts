@@ -74,6 +74,14 @@ export class FileCredentialStore implements CredentialStore {
     return decryptSecret(entry.cipher)
   }
 
+  /** 同步读取：供守护进程启动这类同步上下文使用。 */
+  resolveSync(id: string): string | null {
+    if (!id) return null
+    const entry = this.load().entries[id]
+    if (!entry?.cipher) return null
+    return decryptSecret(entry.cipher)
+  }
+
   async mask(id: string): Promise<string | null> {
     const secret = await this.resolve(id)
     return secret ? maskSecret(secret) : null
