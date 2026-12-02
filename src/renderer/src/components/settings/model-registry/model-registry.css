@@ -1,0 +1,506 @@
+/*
+ * 模型注册区块样式。
+ * 只消费设置页既有 token，不新增硬编码颜色。
+ */
+
+.mreg-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mreg-card {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-large);
+  background: color-mix(in srgb, var(--color-surface-raised) 92%, var(--color-surface));
+  overflow: hidden;
+}
+
+.theme-dark .mreg-card {
+  background: color-mix(in srgb, var(--color-surface-inset) 35%, var(--color-surface-raised));
+}
+
+.mreg-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-line);
+  background: color-mix(in srgb, var(--color-accent) 4%, transparent);
+}
+
+.mreg-card-head h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.mreg-count {
+  font-size: 11px;
+  color: var(--color-ink-muted);
+}
+
+.mreg-grow {
+  flex: 1;
+}
+
+.mreg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-medium, 8px);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.mreg-btn:hover:not(:disabled) {
+  background: var(--color-surface-inset);
+  border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-line));
+}
+
+.mreg-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mreg-btn--primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+
+.mreg-btn--primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  background: var(--color-accent);
+}
+
+.mreg-btn--ghost {
+  border-color: transparent;
+  color: var(--color-ink-muted);
+}
+
+.mreg-btn--ghost:hover:not(:disabled) {
+  color: var(--color-ink);
+  background: var(--color-surface-inset);
+  border-color: transparent;
+}
+
+/* ── 行 ── */
+.mreg-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.mreg-row:last-child {
+  border-bottom: 0;
+}
+
+.mreg-row:hover {
+  background: color-mix(in srgb, var(--color-accent) 5%, transparent);
+}
+
+.mreg-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface-inset));
+  color: var(--color-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.mreg-main {
+  min-width: 0;
+}
+
+.mreg-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mreg-title strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mreg-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--color-ink-muted);
+}
+
+.mreg-sub .mono {
+  font-family: var(--font-mono, 'Cascadia Mono', Consolas, monospace);
+  font-size: 10.5px;
+}
+
+.mreg-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  font-size: 10px;
+  color: var(--color-ink-muted);
+}
+
+.mreg-badge.is-accent {
+  color: var(--color-accent);
+  border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-line));
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+
+.mreg-badge.is-ok {
+  color: var(--color-success);
+  border-color: color-mix(in srgb, var(--color-success) 40%, var(--color-line));
+}
+
+.mreg-badge.is-warn {
+  color: var(--color-warning);
+  border-color: color-mix(in srgb, var(--color-warning) 45%, var(--color-line));
+}
+
+.mreg-levels-chips {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.mreg-levels-chips i {
+  font-style: normal;
+  font-size: 9.5px;
+  line-height: 16px;
+  padding: 0 5px;
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  color: var(--color-ink-muted);
+  background: var(--color-surface-inset);
+}
+
+.mreg-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0.6;
+  transition: opacity 140ms ease;
+}
+
+.mreg-row:hover .mreg-actions,
+.mreg-row:focus-within .mreg-actions {
+  opacity: 1;
+}
+
+/* ── 空态 / 骨架 / 错误 ── */
+.mreg-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 14px;
+  padding: 22px 14px;
+  border: 1px dashed color-mix(in srgb, var(--color-line) 85%, var(--color-ink-muted));
+  border-radius: var(--radius-medium, 8px);
+  text-align: center;
+  color: var(--color-ink-muted);
+}
+
+.mreg-empty strong {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.mreg-empty p {
+  margin: 0;
+  font-size: 11px;
+  max-width: 380px;
+}
+
+.mreg-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+}
+
+.mreg-skeleton span {
+  height: 14px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--color-surface-inset), color-mix(in srgb, var(--color-surface-inset) 60%, var(--color-line)), var(--color-surface-inset));
+  background-size: 200% 100%;
+  animation: mreg-shimmer 1.4s linear infinite;
+}
+
+.mreg-skeleton span:nth-child(2) { width: 70%; }
+.mreg-skeleton span:nth-child(3) { width: 45%; }
+
+@keyframes mreg-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+.mreg-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 45%, var(--color-line));
+  border-radius: var(--radius-medium, 8px);
+  font-size: 12px;
+  color: var(--color-danger);
+}
+
+/* ── 默认值行 ── */
+.mreg-setting-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.mreg-setting-row:last-child {
+  border-bottom: 0;
+}
+
+.mreg-setting-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.mreg-setting-text strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.mreg-setting-text span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--color-ink-muted);
+}
+
+.mreg-setting-row select {
+  height: 30px;
+  min-width: 170px;
+  padding: 0 8px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-medium, 8px);
+  background: var(--color-surface-inset);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+/* ── 抽屉 ── */
+.mreg-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(430px, 92vw);
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--color-line);
+  background: var(--color-surface-raised);
+  box-shadow: -12px 0 36px rgba(0, 0, 0, 0.35);
+}
+
+.mreg-drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.mreg-drawer-head h2 {
+  margin: 0;
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.mreg-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mreg-drawer-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-line);
+}
+
+.mreg-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.mreg-field-group h4 {
+  margin: 0;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+}
+
+.mreg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--color-ink-muted);
+}
+
+.mreg-field input,
+.mreg-field select {
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-medium, 8px);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.mreg-field input:focus,
+.mreg-field select:focus {
+  border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-line));
+}
+
+.mreg-field input.mono {
+  font-family: var(--font-mono, 'Cascadia Mono', Consolas, monospace);
+  font-size: 11.5px;
+}
+
+.mreg-key-row {
+  display: flex;
+  gap: 6px;
+}
+
+.mreg-key-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.mreg-hint {
+  font-size: 10.5px;
+}
+
+.mreg-hint.is-ok { color: var(--color-success); }
+.mreg-hint.is-error { color: var(--color-danger); }
+
+.mreg-levels {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.mreg-levels button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.mreg-levels button.is-on {
+  border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-line));
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.mreg-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--color-ink-muted);
+}
+
+.mreg-check input {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--color-accent);
+}
+
+.mreg-issues {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: var(--radius-medium, 8px);
+  font-size: 11px;
+}
+
+.mreg-issues.is-error {
+  border: 1px solid color-mix(in srgb, var(--color-danger) 45%, var(--color-line));
+  color: var(--color-danger);
+}
+
+.mreg-issues.is-warn {
+  border: 1px solid color-mix(in srgb, var(--color-warning) 45%, var(--color-line));
+  color: var(--color-warning);
+}
+
+@media (max-width: 640px) {
+  .mreg-row {
+    grid-template-columns: 30px minmax(0, 1fr);
+  }
+
+  .mreg-actions {
+    grid-column: 2;
+    flex-wrap: wrap;
+    opacity: 1;
+  }
+
+  .mreg-setting-row {
+    flex-wrap: wrap;
+  }
+}

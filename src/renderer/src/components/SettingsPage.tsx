@@ -11,6 +11,7 @@ import { QqConnectSection } from './QqConnectSection'
 import { QzoneSection } from './QzoneSection'
 import { VoiceSettings } from './VoiceSettings'
 import { WorkExecutionSettings } from './WorkExecutionSettings'
+import { ModelRegistrySection } from './settings/model-registry'
 
 import { useAppStore } from '../store/appStore'
 import { updateTheme, useTheme } from '../lib/theme'
@@ -524,6 +525,8 @@ export function SettingsPage(): JSX.Element {
           title={t('settings.modelAndApi')}
           description={t('settings.modelAndApiDesc')}
         >
+          <ModelRegistrySection />
+          <div className="settings-legacy-label">旧版单模型配置（兼容 Anthropic 与迁移，新配置请用上方模型列表）</div>
           <SettingsBlock title={t("settings.chatModel")} hint={t("settings.chatModelHint")}>
             <details className="settings-details">
               <summary>{t("settings.protocolNote")}（{t("settings.openaiCompatible")} / Anthropic）</summary>

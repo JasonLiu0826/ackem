@@ -2782,3 +2782,18 @@ html.theater-open body {
   font-size: 0.875rem;
   font-weight: 600;
 }
+
+/* 设置页改版（模型注册）：更宽的导航与内容容器，低频 section 不受影响。 */
+@media (min-width: 900px) {
+  .settings-page-body { max-width: 72rem; gap: 1.75rem; }
+  .settings-nav-column { width: 13rem; }
+}
+
+.settings-legacy-label {
+  margin: 0.25rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed var(--color-line);
+  border-radius: var(--radius-medium, 8px);
+  font-size: 11px;
+  color: var(--color-ink-muted);
+}
