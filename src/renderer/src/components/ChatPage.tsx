@@ -1,3 +1,4 @@
+import { modelDisplayMessage } from '../../../shared/models/errorMessage'
 import { ModelThinkingControl } from './model-control'
 import { useModelThinking } from '../hooks/useModelThinking'
 import {AttachmentMenu} from './AttachmentMenu'
@@ -526,7 +527,7 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
         }
         pushToast(err)
         setRows((prev) => updateAssistantRow(prev, streamingAssistantIndexRef.current, {
-          content: streamBuf.current || t('chat.error', { error: String(err) }), generationState: 'error'
+          content: streamBuf.current || modelDisplayMessage(String(err)), generationState: 'error'
         }))
       })
 
@@ -696,7 +697,7 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
           userText: t('chat.archiveSilent'),
           systemHint,
           recentMessages: prevRows
-            .filter((m): m is Extract<ChatRow, { kind: 'message' }> => m.kind === 'message')
+            .filter((m): m is Extract<ChatRow, { kind: 'message' }> => m.kind === 'message' && m.generationState !== 'error')
             .slice(-24)
             .map((m) => ({ role: m.role, content: m.content })),
           sessionId: activeSessionId,
@@ -719,7 +720,7 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
           pushToast(err)
           persistHistory()
           setRows((prev) => updateAssistantRow(prev, streamingAssistantIndexRef.current, {
-          content: streamBuf.current || t('chat.error', { error: String(err) }), generationState: 'error'
+          content: streamBuf.current || modelDisplayMessage(String(err)), generationState: 'error'
         }))
         })
 
@@ -855,7 +856,7 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
       console.error('[send] error:', e)
       pushToast(e instanceof Error ? e.message : String(e))
       setRows((prev) => updateAssistantRow(prev, streamingAssistantIndexRef.current, {
-        content: streamBuf.current || `（错误）${e instanceof Error ? e.message : String(e)}`, generationState: 'error'
+        content: streamBuf.current || modelDisplayMessage(e instanceof Error ? e.message : String(e)), generationState: 'error'
       }))
     } finally {
       setActivityLabel(null)
@@ -1104,7 +1105,7 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
                   </div>
                   {m.content && <div className="chat-message-actions"><CopyButton text={m.content} iconOnly /><MessageTimestamp createdAt={m.createdAt} /></div>}
                   <ReplyActivities items={m.activities} />
-                  {m.generationState && <div className="chat-generation-status" role="status">{m.generationState === 'stopped' ? '已停止生成' : m.generationState === 'incomplete' ? '回答达到输出上限，已保留内容；可以让我继续。' : '生成失败，已保留收到的内容'}</div>}
+                  {m.generationState && <div className="chat-generation-status" role="status">{m.generationState === 'stopped' ? '已停止生成' : m.generationState === 'incomplete' ? '回答达到输出上限，已保留内容；可以让我继续。' : '本轮回复未完成'}</div>}
                 </article>
               )
             })}

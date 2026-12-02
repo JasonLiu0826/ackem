@@ -18,8 +18,8 @@ export function modelCredentialStore(): FileCredentialStore {
 export async function resolveChatApiKey(settings: AppSettings): Promise<string> {
   const profile = activeChatProfile(settings)
   if (profile?.credentialId) {
-    const key = await modelCredentialStore().resolve(profile.credentialId)
-    if (key) return key
+    // 已绑定独立凭证的模型不再回退全局 key，避免静默用错凭证
+    return (await modelCredentialStore().resolve(profile.credentialId)) ?? ''
   }
   return (settings.openaiApiKey ?? '').trim()
 }
@@ -36,4 +36,25 @@ export function resolveWorkbenchModel(settings: AppSettings): {
     ) ?? null
   const key = profile?.credentialId ? modelCredentialStore().resolveSync(profile.credentialId) : null
   return { profile, apiKey: key }
+}
+
+/** Snapshot the workbench connection for both intent classification and conversational replies. */
+export function workbenchRequestSettings(settings: AppSettings): AppSettings {
+  const { profile, apiKey } = resolveWorkbenchModel(settings)
+  const independent = settings.ackemcodeIndependentLlm ? (settings.ackemcodeApiKey ?? '').trim() : ''
+  // 绑定了独立凭证的模型不允许回退到全局 key，否则会静默用错凭证
+  const key = profile?.credentialId ? apiKey || '' : independent || (settings.openaiApiKey ?? '').trim()
+  if (!key) throw Error('该模型缺少可用的 API Key，请到「设置 → 模型与 API」重新填写。')
+  const model = profile?.model || (independent && settings.ackemcodeModel) || settings.model
+  const baseUrl = profile?.baseUrl || (independent && settings.ackemcodeBaseUrl) || settings.openaiBaseUrl
+  return {
+    ...settings,
+    activeChatModelId: profile?.id,
+    chatModels: profile ? [profile] : [],
+    // 工作页默认 High，而不是聊天的 off
+    chatThinkingLevel: settings.workbenchThinkingLevel ?? 'high',
+    model,
+    openaiBaseUrl: baseUrl,
+    openaiApiKey: key,
+  }
 }

@@ -1,3 +1,4 @@
+import { modelDisplayMessage } from '../../shared/models/errorMessage'
 import { normalizeReplyMetadata, replyHistoryContent, type ReplyMetadata } from '../../shared/response'
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -72,7 +73,7 @@ function normalizeRow(raw: unknown): UnifiedChatRow | null {
     ...normalizeReplyMetadata(r),
     kind: 'message',
     role: r.role,
-    content: r.content,
+    content: r.generationState === 'error' ? modelDisplayMessage(r.content) : r.content,
     ...(Array.isArray(r.files) ? {files:r.files.filter((f):f is import('../../shared/chatAttachments').ChatFile=>!!f&&typeof f==='object'&&(f.kind==='file'||f.kind==='video'||f.kind==='folder')&&typeof f.path==='string'&&typeof f.name==='string'&&typeof f.size==='number').slice(0,10)} : {}),
       ...(Array.isArray(r.images) ? {images:r.images.filter((i):i is import('../../shared/chatImages').ChatImage=>!!i&&typeof i==='object'&&typeof i.path==='string'&&typeof i.name==='string'&&typeof i.preview==='string'&&/^data:image\/(png|jpeg|gif|webp);base64,/.test(i.preview)).slice(0,4)} : {}),
     channel: ch,
@@ -128,7 +129,7 @@ export function loadMergedRecentMessages(
     return ta - tb
   })
   return sorted
-    .filter((r) => (r.role === 'user' || r.role === 'assistant') && r.origin !== 'companionship')
+    .filter((r) => (r.role === 'user' || r.role === 'assistant') && r.origin !== 'companionship' && r.generationState !== 'error')
     .slice(-limit)
     .map((r) => ({
       role: r.role as 'user' | 'assistant',

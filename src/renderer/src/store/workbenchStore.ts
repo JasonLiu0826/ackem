@@ -1,3 +1,4 @@
+import { modelDisplayMessage } from '../../../shared/models/errorMessage'
 import type { TaskSnapshot, TaskState, TaskEvent, WorkScheduling } from '../../../shared/tasks'
 import {executionResultText,isTaskExecutionSettled} from '../../../shared/tasks'
 import { create } from 'zustand'
@@ -1319,7 +1320,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
       } else if(type==='attachments_loaded'){
         markTurn(taskId,turnId,turn=>({...turn,processSummary:'AckemCode 已读取附件',thoughtLines:[...turn.thoughtLines,{id:nid(),text:JSON.stringify(ev.items??[])}]}))
       } else if(type==='error'){
-        markTurn(taskId,turnId,turn=>({...turn,processSummary:String(ev.message??'AckemCode 执行出错')}),'failed')
+        markTurn(taskId,turnId,turn=>({...turn,processSummary:modelDisplayMessage(String(ev.message??'AckemCode 执行出错'))}),'failed')
       } else if (type === 'supervisor_note') {
         markTurn(taskId,turnId,turn=>({...turn,supervisionNotes:[...(turn.supervisionNotes??[]),{text:String(ev.text),at:Number(ev.at),actor:String(ev.actor)}]}),ev.state==='completed'?'done':ev.state==='reviewing'||ev.state==='running'?'running':ev.state==='waiting_user'||ev.state==='blocked'||ev.state==='user_control'?'waiting':ev.state==='interrupted'?'unknown':undefined)
       } else if (type === 'supervisor_permission_resolved') {
@@ -1330,7 +1331,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
         markTurn(taskId, turnId, (turn) => ({ ...turn, processSummary: '已收到 AckemCode 回复', assistantText: ev.text as string }))
       } else if (type === 'status' && typeof ev.message === 'string') {
         if(ev.code==='permission_timeout'){markTurn(taskId,turnId,turn=>({...turn,stopReason:String(ev.message),processSummary:String(ev.message)}));return}
-        const message=String(ev.message)
+        const message=modelDisplayMessage(String(ev.message))
         const label=/thinking|continue \(turn/i.test(message)?'正在分析下一步…':/parallel tools|streaming tools/i.test(message)?'正在准备工具操作…':/compact/i.test(message)?'正在整理上下文…':/正在准备任务/.test(message)?message:undefined
         if(label)markTurn(taskId, turnId, (turn) => ({ ...turn, processSummary:label }))
       } else if (type === 'thinking') {
@@ -1403,7 +1404,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
         const status: CoarseStatus = (standaloneTrusted&&standalone?.state==='succeeded'||trusted && receipt?.state === 'succeeded') && ev.ok === true
           ? 'done' : standaloneTrusted&&standalone?.state==='aborted'?'paused':standaloneTrusted&&standalone?.state==='failed'||trusted && (receipt?.state === 'failed' || receipt?.state === 'aborted') ? 'failed' : 'unknown'
         markTurn(taskId, turnId, (turn) => ({
-          ...turn,executionEndedAt:Date.now(),activities:turn.activities?.map(a=>a.endedAt?a:{...a,endedAt:Date.now()}),approval:turn.approval&&!turn.approval.resolved?{...turn.approval,resolved:'expired'}:turn.approval,inputState:turn.inputState==='cancelled'||standaloneTrusted&&standalone?.state==='aborted'?'cancelled':'settled', processSummary:turn.stopReason|| (status === 'unknown' ? '终态回执未核实，请稍后对账' : status === 'done' ? (current?.coordinatorTaskId ? '本轮执行已结束，正在核对任务' : '任务完成') :standaloneTrusted&&standalone?.state==='aborted'?'已停止': String(ev.error ?? '任务失败'))
+          ...turn,executionEndedAt:Date.now(),activities:turn.activities?.map(a=>a.endedAt?a:{...a,endedAt:Date.now()}),approval:turn.approval&&!turn.approval.resolved?{...turn.approval,resolved:'expired'}:turn.approval,inputState:turn.inputState==='cancelled'||standaloneTrusted&&standalone?.state==='aborted'?'cancelled':'settled', processSummary:turn.stopReason|| (status === 'unknown' ? '终态回执未核实，请稍后对账' : status === 'done' ? (current?.coordinatorTaskId ? '本轮执行已结束，正在核对任务' : '任务完成') :standaloneTrusted&&standalone?.state==='aborted'?'已停止': modelDisplayMessage(String(ev.error ?? '任务失败')))
         }), !current?.coordinatorTaskId&&current?.runtimeRunId&&current.turns.some(turn=>turn.id===current.runtimeRunId)&&current.runtimeRunId!==turnId?undefined:status)
          // 阶段 5 准确单轮变更: 终态后从内核文件历史快照取权威文件清单。
          if (status === 'done' && current && current.runtimeSessionId && current.cwd && current.cwd !== '~' && typeof window !== 'undefined') {
@@ -1420,7 +1421,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
            }).catch(() => { /* file-history 为增强显示, 失败保留 tool_result 卡 */ })
          }      } else if (type === 'transport_disconnected' || type === 'transport_error') {
         markTurn(taskId, turnId, (turn) => ({
-          ...turn, processSummary: type === 'transport_error' ? String(ev.message ?? '连接出错') : '连接中断，正在核对状态'
+          ...turn, processSummary: type === 'transport_error' ? modelDisplayMessage(String(ev.message ?? '连接出错')) : '连接中断，正在核对状态'
         }), 'unknown')
         void get().hydrateRuntime()
       } else if (type === 'abort_ack') {
@@ -1534,11 +1535,12 @@ async function submitTaskRequest(localId: string,pinnedScope=false,scheduling?:W
     if(cancelled){if(result.taskId)await window.ackem.tasks.stop(result.taskId);return}
     if(result.taskId){const snapshot=await window.ackem.tasks.snapshot(result.taskId);if(snapshot){useWorkbenchStore.getState().applyTaskSnapshot(snapshot);if(snapshot.state==='queued')markTurn(targetLocalId,requestId,turn=>({...turn,inputState:'queued',processSummary:'已进入等待队列'}))}}
   }catch(error){
+    const failureMessage=modelDisplayMessage((error instanceof Error ? error.message : String(error)).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''))
     const active=useWorkbenchStore.getState().tasks.find(task=>task.id===localId)?.runtimeRunId
-    markTurn(localId,requestId,turn=>({...turn,inputState:turn.inputState==='cancelled'?'cancelled':'failed',processSummary:'要求发送失败，可在输入框重试'}),task.coordinatorTaskId||active&&active!==requestId?undefined:'failed')
+    markTurn(localId,requestId,turn=>({...turn,inputState:turn.inputState==='cancelled'?'cancelled':'failed',processSummary:failureMessage}),task.coordinatorTaskId||active&&active!==requestId?undefined:'failed')
     const current=useWorkbenchStore.getState(),source=task.ackemArea&&current.selectedTaskId===PINNED_TASK_ID?PINNED_TASK_ID:localId
     if(source!==localId)saveTask(localId,t=>({...t,composerDraft:t.composerDraft||text,composerAttachments:t.composerAttachments.length?t.composerAttachments:attachments}))
     saveTask(source,t=>({...t,composerDraft:t.composerDraft||text,composerAttachments:t.composerAttachments.length?t.composerAttachments:attachments}))
-    useAppStore.getState().pushToast('要求发送失败：'+String(error))
+    useAppStore.getState().pushToast(failureMessage)
   }finally{submittingTasks.delete(requestId)}
 }

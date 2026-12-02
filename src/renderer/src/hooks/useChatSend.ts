@@ -1,3 +1,4 @@
+import { modelDisplayMessage } from '../../../shared/models/errorMessage'
 import { useCallback, useRef, useState } from 'react'
 import { useAppStore, type ChatRow } from '../store/appStore'
 import { t } from '../lib/i18n'
@@ -61,13 +62,13 @@ export function useChatSend() {
       setRows(rowsWithPlaceholder)
       incrementTurn()
 
-      const patchAssistant = (content: string) => {
+      const patchAssistant = (content: string, generationState?: 'error') => {
         setRows((prev) => {
           const n = [...prev]
           const idx = streamingIdx.current
           if (idx != null && idx < n.length && n[idx].kind === 'message' && n[idx].role === 'assistant') {
             // 保留 at：同一行在跨端合并时要能被认出来，不能当成新消息再追加
-            n[idx] = { ...n[idx], content }
+            n[idx] = { ...n[idx], content, generationState }
           }
           return n
         })
@@ -113,7 +114,7 @@ export function useChatSend() {
             return
           }
           pushToast(err)
-          patchAssistant(t('chat.error', { error: String(err) }))
+          patchAssistant(streamBuf.current || modelDisplayMessage(String(err)), 'error')
         })
         window.ackem.onChatSearchCard((payload) => {
           setRows((prev) => insertSearchCardIntoRows(prev, payload, streamingIdx))
@@ -167,7 +168,7 @@ export function useChatSend() {
         })
       } catch (e) {
         pushToast(e instanceof Error ? e.message : String(e))
-        patchAssistant(e instanceof Error ? e.message : String(e))
+        patchAssistant(streamBuf.current || modelDisplayMessage(e instanceof Error ? e.message : String(e)), 'error')
       } finally {
         streamingIdx.current = null
         setBusy(false)

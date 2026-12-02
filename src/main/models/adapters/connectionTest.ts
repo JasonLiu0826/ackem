@@ -1,3 +1,4 @@
+import { modelHttpMessage } from '../../../shared/models/errorMessage'
 /**
  * 连接探测适配器：用最小请求验证 baseUrl + key 是否可用。
  *
@@ -16,12 +17,6 @@ export interface ProbeInput {
 
 function joinUrl(baseUrl: string, path: string): string {
   return `${baseUrl.trim().replace(/\/+$/, '')}${path}`
-}
-
-function redact(message: string, apiKey: string): string {
-  let text = message
-  if (apiKey) text = text.split(apiKey).join('sk-••••')
-  return text.replace(/sk-[A-Za-z0-9_-]{6,}/g, 'sk-••••').slice(0, 240)
 }
 
 async function withTimeout<T>(task: (signal: AbortSignal) => Promise<T>, timeoutMs: number): Promise<T> {
@@ -68,8 +63,7 @@ export async function probeModelEndpoint(input: ProbeInput): Promise<ModelTestRe
         timeoutMs
       )
       if (!response.ok) {
-        const text = redact(await response.text().catch(() => ''), input.apiKey)
-        return { ok: false, code: 'test_failed', message: `${response.status} ${text}`.trim() }
+        return { ok: false, code: 'test_failed', message: modelHttpMessage(response.status) }
       }
       return { ok: true, latencyMs: Date.now() - startedAt }
     }
@@ -96,14 +90,13 @@ export async function probeModelEndpoint(input: ProbeInput): Promise<ModelTestRe
       timeoutMs
     )
     if (fallback.ok) return { ok: true, latencyMs: Date.now() - startedAt }
-    const text = redact(await fallback.text().catch(() => ''), input.apiKey)
-    return { ok: false, code: 'test_failed', message: `${fallback.status} ${text}`.trim() }
+    return { ok: false, code: 'test_failed', message: modelHttpMessage(fallback.status) }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     return {
       ok: false,
       code: 'test_failed',
-      message: message.includes('aborted') ? '连接超时' : redact(message, input.apiKey),
+      message: message.includes('aborted') ? '连接超时' : '无法连接模型服务，请检查网络和接口地址。',
     }
   }
 }

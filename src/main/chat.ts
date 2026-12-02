@@ -167,8 +167,9 @@ async function streamChatCompletionCore(
   const messages = body.messages as unknown[]
   // 当前选中的模型决定 URL 与 model id；密钥、超时等仍沿用全局设置。
   const chatSettings = chatRequestSettings(settings)
-  // 密钥按模型凭证解析；没有单独凭证时回退全局 key
+  // 密钥按模型凭证解析；已绑定凭证但拿不到明文时直接失败，避免静默用错凭证
   const chatApiKey = await resolveChatApiKey(chatSettings)
+  if (!chatApiKey) throw Error('当前模型缺少可用的 API Key，请到「设置 → 模型与 API」重新填写。')
   const url = resolveChatCompletionsUrl(chatSettings)
   const controller = new AbortController()
   const onExternalAbort = () => controller.abort()

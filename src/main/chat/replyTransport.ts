@@ -1,3 +1,4 @@
+import { modelDisplayMessage } from '../../shared/models/errorMessage'
 import type { ReplyEvent, ResponsePolicy } from '../../shared/response'
 import { guardReplyText } from '../channel/outputGuard'
 import { createLogger } from '../logger'
@@ -39,7 +40,14 @@ export function createReplyTransport(send: (channel: string, ...args: unknown[])
       event({ type: 'completed', text, ...(meta.generationState === 'incomplete' ? { generationState: 'incomplete' as const } : {}) }); terminal = true
       send(channel, { ...meta, ...identity, assistantText: text, origin: policy.origin, runId: policy.runId }); return
     }
-    if (channel === 'chat:error') { flush(true); event({ type: 'failed', text: String(args[0] ?? '') }); terminal = true; send(channel, ...args); return }
+    if (channel === 'chat:error') {
+      flush(true)
+      const message = modelDisplayMessage(String(args[0] ?? '回复失败，请重试。'))
+      event({ type: 'failed', text: message })
+      terminal = true
+      send(channel, message)
+      return
+    }
     send(channel, ...args)
   }
   return { send: dispatch, cancel() { if (!terminal) { pending = ''; event({ type: 'cancelled' }); terminal = true } }, finish() { if (!terminal) { dispatch('chat:error', '回复流结束但未收到终态') } } }

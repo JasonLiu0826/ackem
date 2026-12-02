@@ -1,3 +1,4 @@
+import { modelDisplayMessage } from '../shared/models/errorMessage'
 import type { ThemeSettings, ThemeSnapshot } from '../shared/uiTheme'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { AppSettings, PresetGender } from '../shared/types'
@@ -730,7 +731,7 @@ contextBridge.exposeInMainWorld('ackem', {
   },
   onChatError: (fn: (err: string) => void) => {
     ipcRenderer.removeAllListeners('chat:error')
-    ipcRenderer.on('chat:error', (_e, err: string) => fn(err))
+    ipcRenderer.on('chat:error', (_e, err: string) => fn(modelDisplayMessage(err)))
   },
   onDispatchProactive: (fn: (payload: { extensionId: string; message: string }) => void) => {
     ipcRenderer.removeAllListeners('dispatch:proactive')
