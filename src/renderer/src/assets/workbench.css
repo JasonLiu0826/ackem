@@ -804,7 +804,7 @@
   position: relative;
   pointer-events: auto;
   margin: 0 auto;
-  max-width: 720px;
+  max-width: min(100%, clamp(420px, 90%, 620px));
   border: 1px solid var(--wb-line);
   border-radius: var(--wb-radius-xl);
   background: var(--wb-bg-3);
