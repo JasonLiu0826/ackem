@@ -1,3 +1,4 @@
+import { workbenchRequestSettings } from '../models/credentials'
 import type { WebContents } from 'electron'
 import type { TaskSnapshot,TaskSubmitRequest } from '../../shared/tasks'
 import { createReplyTransport } from '../chat/replyTransport'
@@ -11,8 +12,9 @@ const controllers=new Map<string,AbortController>()
 export function cancelWorkReply(requestId:string):void{controllers.get(requestId)?.abort()}
 /** Shares the ordinary reply lifecycle, personality and provider token budget. */
 export async function respondInWork(root:string,input:TaskSubmitRequest,tasks:TaskSnapshot[]):Promise<string>{
-  const controller=new AbortController();controllers.set(input.requestId,controller)
-  const settings={...loadSettings(),disableChatTools:true}
+  const controller=new AbortController();
+  const settings={...workbenchRequestSettings(loadSettings()),disableChatTools:true}
+  controllers.set(input.requestId,controller)
   let answer='',failure:string|undefined
   const transport=createReplyTransport((channel,...args)=>{
     if(channel==='chat:reply'){const reply=args[0] as {type:string;text?:string};if(reply.type==='failed')failure=reply.text??'回复未完成';emit(null,input.taskId??input.conversationId,input.requestId,{type:'work_reply',reply:args[0]})}

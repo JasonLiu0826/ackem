@@ -1,3 +1,4 @@
+import { workbenchRequestSettings } from '../models/credentials'
 import {formatTaskDelivery} from './delivery'
 import { respondInWork,cancelWorkReply } from './workConversation'
 import {verifiedWorkAttachmentSources} from '../ackemcode/workAttachmentGrants'
@@ -44,7 +45,8 @@ const contextFor=(r:TaskRecord)=>{
 const shell=(name:string)=>/^(bash|powershell|shell)$/i.test(name)
 
 async function classify(input:TaskSubmitRequest,tasks:TaskSnapshot[]):Promise<TaskInputIntent>{
-  const result=await resolveIntent(input.text,input.conversationId,createLlmJsonClient(loadSettings()),tasks)
+  const settings=input.origin === 'workbench' ? workbenchRequestSettings(loadSettings()) : loadSettings()
+  const result=await resolveIntent(input.text,input.conversationId,createLlmJsonClient(settings),tasks,input.origin === 'workbench')
   return result.taskIntent??{kind:'unclear'}
 }
 function makeRuntime(root:string){

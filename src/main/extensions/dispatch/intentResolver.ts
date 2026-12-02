@@ -1,3 +1,4 @@
+import { modelDisplayMessage } from '../../../shared/models/errorMessage'
 // [intentResolver] — 上下文感知意图消解
 // 职责：维护话题栈、检测歧义消息、按需 LLM 消解
 // 设计：歧义检测纯规则 <0.1ms，LLM 消解仅在歧义+有话题时触发
@@ -148,7 +149,8 @@ export async function resolveIntent(
   msg: string,
   sessionId: string,
   llm?: LlmClient,
-  tasks?: TaskSnapshot[]
+  tasks?: TaskSnapshot[],
+  reportFailure = false
 ): Promise<ResolveResult> {
   // Extend the existing object resolver; ChannelRouter remains the sole channel selector.
   if(tasks!==undefined&&llm){
@@ -157,7 +159,14 @@ export async function resolveIntent(
       const p=JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g,''))
       const taskIntent:TaskInputIntent=['query','chat','amend','stop','new','mute','forget','prioritize','merge','depend','unclear'].includes(p.kind)&&(!p.taskId||tasks.some(t=>t.id===p.taskId))&&(!p.relatedTaskIds||(Array.isArray(p.relatedTaskIds)&&p.relatedTaskIds.length<=12&&p.relatedTaskIds.every((id:unknown)=>tasks.some(t=>t.id===id))))?p:{kind:'unclear'}
       return{resolvedMessage:msg,wasAmbiguous:taskIntent.kind==='unclear',wasResolved:true,taskIntent}
-    }catch{return{resolvedMessage:msg,wasAmbiguous:true,wasResolved:false,taskIntent:{kind:'unclear'}}}
+    }catch(error){
+      if (reportFailure) {
+        const raw = error instanceof Error ? error.message : String(error)
+        const message = modelDisplayMessage(raw)
+        throw Error(message === raw ? '模型未能判断这条输入，请重试或切换模型。' : message)
+      }
+      return {resolvedMessage:msg,wasAmbiguous:true,wasResolved:false,taskIntent:{kind:'unclear'}}
+    }
   }
   const ambiguous = isAmbiguous(msg)
 
