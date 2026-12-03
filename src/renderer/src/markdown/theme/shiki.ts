@@ -12,6 +12,71 @@ import { isPlainTextLanguage, normalizeCodeLanguage } from '../core/languages'
  */
 
 export const MD_THEME = 'ackem-cold'
+export const MD_LIGHT_THEME = 'ackem-cold-light'
+
+const lightTheme: ThemeRegistration = {
+  name: MD_LIGHT_THEME,
+  type: 'light',
+  colors: {
+    'editor.background': '#f6f7f9',
+    'editor.foreground': '#24292f'
+  },
+  settings: [
+    { settings: { foreground: '#24292f', background: '#f6f7f9' } },
+    {
+      scope: ['comment', 'punctuation.definition.comment'],
+      settings: { foreground: '#6e7781', fontStyle: 'italic' }
+    },
+    {
+      scope: ['keyword', 'storage', 'storage.type', 'modifier'],
+      settings: { foreground: '#0550ae' }
+    },
+    {
+      scope: ['string', 'constant.character', 'string.quoted'],
+      settings: { foreground: '#0a7d33' }
+    },
+    {
+      scope: ['constant.numeric', 'constant.language', 'constant.other'],
+      settings: { foreground: '#8250df' }
+    },
+    {
+      scope: ['entity.name.function', 'support.function', 'meta.function-call'],
+      settings: { foreground: '#0969da' }
+    },
+    {
+      scope: ['entity.name.type', 'support.type', 'entity.other.inherited-class'],
+      settings: { foreground: '#0f766e' }
+    },
+    {
+      scope: ['variable', 'variable.other', 'meta.object-literal.key'],
+      settings: { foreground: '#24292f' }
+    },
+    {
+      scope: ['keyword.operator', 'punctuation', 'punctuation.separator'],
+      settings: { foreground: '#57606a' }
+    },
+    {
+      scope: ['entity.name.tag', 'punctuation.definition.tag'],
+      settings: { foreground: '#0550ae' }
+    },
+    {
+      scope: ['attribute.name', 'entity.other.attribute-name'],
+      settings: { foreground: '#8250df' }
+    },
+    {
+      scope: ['markup.heading', 'markup.bold'],
+      settings: { foreground: '#0969da', fontStyle: 'bold' }
+    },
+    {
+      scope: ['markup.inserted'],
+      settings: { foreground: '#0a7d33' }
+    },
+    {
+      scope: ['markup.deleted'],
+      settings: { foreground: '#cf222e' }
+    }
+  ]
+}
 
 const coldTheme: ThemeRegistration = {
   name: MD_THEME,
@@ -89,7 +154,7 @@ async function ensureCore(): Promise<HighlighterCore> {
       import('shiki/engine/javascript')
     ])
     return createHighlighterCore({
-      themes: [coldTheme],
+      themes: [coldTheme, lightTheme],
       langs: [],
       // 默认的 Oniguruma 引擎依赖 WASM，在 Electron 渲染进程里加载会失败，
       // 失败又被上层静默降级成纯文本，表现就是"代码完全没有颜色"。
@@ -122,7 +187,12 @@ export async function highlightCode(code: string, rawLang: string): Promise<stri
       await core.loadLanguage(loader as Parameters<HighlighterCore['loadLanguage']>[0])
       loadedLanguages.add(id)
     }
-    const full = core.codeToHtml(code, { lang: id, theme: MD_THEME })
+    // 双主题输出：颜色写成 CSS 变量，深浅主题切换时无需重新高亮
+    const full = core.codeToHtml(code, {
+      lang: id,
+      themes: { light: MD_LIGHT_THEME, dark: MD_THEME },
+      defaultColor: false
+    })
     const open = full.indexOf('<code')
     const start = full.indexOf('>', open) + 1
     const end = full.lastIndexOf('</code>')

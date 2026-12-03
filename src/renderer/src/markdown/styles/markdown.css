@@ -34,6 +34,12 @@
   overflow-wrap: anywhere;
 }
 
+/* 浅色主题：代码块跟随页面变亮，不再是白底页上的一块黑 */
+:root[data-theme="light"] :where(.md-root) {
+  --md-code-bg: var(--md-code-bg-override, #f6f7f9);
+  --md-code-ink: var(--md-code-ink-override, #24292f);
+}
+
 .md-root > :first-child {
   margin-top: 0;
 }
@@ -193,6 +199,15 @@
   background: transparent;
   color: inherit;
   font: inherit;
+}
+
+/* shiki 双主题输出：页面主题决定用哪套 token 颜色，切换主题不需要重新高亮 */
+.md-root .md-code span {
+  color: var(--shiki-light, var(--md-code-ink));
+}
+
+:root[data-theme="dark"] .md-root .md-code span {
+  color: var(--shiki-dark, var(--md-code-ink));
 }
 
 .md-root .md-pre-copy {
