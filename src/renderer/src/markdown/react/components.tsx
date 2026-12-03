@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Components } from 'react-markdown'
 import { useMarkdownHost } from './MarkdownProvider'
-import { loadHighlighter, MD_THEME } from '../theme/shiki'
+import { highlightCode } from '../theme/shiki'
+import { codeLanguageLabel } from '../core/languages'
 import { MdMermaid } from './Mermaid'
 
 type BasicProps = { children?: ReactNode; className?: string; node?: unknown }
@@ -85,6 +86,16 @@ function mermaidSource(node: unknown): string | null {
   return (code.children ?? []).map((child) => child.value ?? '').join('')
 }
 
+/** 从 pre 节点里的 code 上读出围栏语言；没有则返回 null。 */
+function codeLanguageOf(node: unknown): string | null {
+  const pre = node as HastLike | undefined
+  const code = pre?.children?.find((child) => child.tagName === 'code')
+  const className = code?.properties?.className
+  const classes = Array.isArray(className) ? className.map(String) : []
+  const marker = classes.find((name) => name.startsWith('language-'))
+  return marker ? marker.slice('language-'.length) : null
+}
+
 function MdPre(props: BasicProps & { streaming?: boolean }): JSX.Element {
   const ref = useRef<HTMLPreElement>(null)
   const host = useMarkdownHost()
@@ -104,10 +115,15 @@ function MdPre(props: BasicProps & { streaming?: boolean }): JSX.Element {
   }
 
   return (
-    <div className="md-pre">
-      <button type="button" className="md-pre-copy" onClick={copy} aria-label="复制代码">
-        复制代码
-      </button>
+    <div className="md-pre" data-language={codeLanguageOf(props.node) ?? undefined}>
+      <div className="md-pre-head">
+        <span className="md-pre-lang" title={codeLanguageOf(props.node) ?? '纯文本'}>
+          {codeLanguageLabel(codeLanguageOf(props.node))}
+        </span>
+        <button type="button" className="md-pre-copy" onClick={copy} aria-label="复制代码">
+          复制代码
+        </button>
+      </div>
       <pre ref={ref}>{props.children as ReactNode}</pre>
     </div>
   )
@@ -124,20 +140,9 @@ function MdHighlighted(props: {
   useEffect(() => {
     let alive = true
     setHtml(null)
-    void loadHighlighter()
-      .then((highlighter) => {
-        if (!alive) return
-        try {
-          const full = highlighter.codeToHtml(props.code, { lang: props.lang, theme: MD_THEME })
-          const open = full.indexOf('<code')
-          const start = full.indexOf('>', open) + 1
-          const end = full.lastIndexOf('</code>')
-          if (start > 0 && end > start) setHtml(full.slice(start, end))
-        } catch {
-          /* 语言未收录：保持纯文本，不报错 */
-        }
-      })
-      .catch(() => undefined)
+    void highlightCode(props.code, props.lang).then((result) => {
+      if (alive && result) setHtml(result)
+    })
     return () => {
       alive = false
     }

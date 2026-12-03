@@ -149,15 +149,38 @@
 .md-root .md-pre {
   position: relative;
   margin: 0.75em 0;
+  overflow: hidden;
   border: 1px solid var(--md-line);
   border-radius: var(--md-radius-m);
   background: var(--md-code-bg);
   color: var(--md-code-ink);
 }
 
+/* 顶栏：左语言名，右复制按钮；语言标签让"是否被正确识别"一眼可见 */
+.md-root .md-pre-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+  min-height: 2em;
+  padding: 0 0.5em 0 0.75em;
+  border-bottom: 1px solid color-mix(in srgb, var(--md-code-ink) 10%, transparent);
+  background: color-mix(in srgb, var(--md-code-ink) 4%, transparent);
+}
+
+.md-root .md-pre-lang {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--md-font-mono);
+  font-size: 0.72em;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--md-code-ink) 55%, transparent);
+}
+
 .md-root .md-pre pre {
   margin: 0;
-  padding: 2.2em 1em 1em;
+  padding: 0.85em 1em;
   overflow-x: auto;
   font-family: var(--md-font-mono);
   font-size: 0.875em;
@@ -173,9 +196,7 @@
 }
 
 .md-root .md-pre-copy {
-  position: absolute;
-  top: 0.35em;
-  right: 0.45em;
+  flex: none;
   padding: 0.15em 0.5em;
   border: 1px solid color-mix(in srgb, var(--md-code-ink) 22%, transparent);
   border-radius: var(--md-radius-s);

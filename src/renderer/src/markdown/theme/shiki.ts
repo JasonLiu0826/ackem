@@ -1,10 +1,14 @@
-import type { Highlighter, ThemeRegistration } from 'shiki'
+import type { HighlighterCore, ThemeRegistration } from 'shiki'
+
+import { isPlainTextLanguage, normalizeCodeLanguage } from '../core/languages'
 
 /**
- * 代码高亮：单例 + 懒加载。
+ * 代码高亮：单例 + 按语言懒加载。
  *
- * 只在第一次真正渲染代码块时才 `import('shiki')`，主包不背这部分体积。
- * 主题锁深（#0d0d0d），配色统一在冷色相里，和天蓝 / 藕紫 / 青柠三套强调色都不打架。
+ * - 主包不背 shiki：只在第一次真正渲染代码块时才 import。
+ * - 语言包也按需加载：借用 shiki 的 `bundledLanguages` 动态入口，
+ *   因此理论上 shiki 收录的全部语言都能用，但只有实际出现的语言才会下载对应 chunk。
+ * - 主题锁深色，配色统一在冷色相里，和天蓝 / 藕紫 / 青柠三套强调色都不打架。
  */
 
 export const MD_THEME = 'ackem-cold'
@@ -73,42 +77,64 @@ const coldTheme: ThemeRegistration = {
   ]
 }
 
-/** 只加载常用语言；未知语言退回纯等宽文本。 */
-export const MD_CODE_LANGS = [
-  'typescript',
-  'javascript',
-  'tsx',
-  'jsx',
-  'json',
-  'python',
-  'bash',
-  'sql',
-  'html',
-  'css',
-  'markdown',
-  'diff',
-  'yaml',
-  'go',
-  'rust',
-  'java',
-  'c',
-  'cpp',
-  'xml'
-]
+type LanguageLoader = () => Promise<unknown>
 
-let highlighterPromise: Promise<Highlighter> | null = null
+let corePromise: Promise<HighlighterCore> | null = null
+const loadedLanguages = new Set<string>()
 
-export function loadHighlighter(): Promise<Highlighter> {
-  if (!highlighterPromise) {
-    highlighterPromise = import('shiki').then(({ createHighlighter, createJavaScriptRegexEngine }) =>
-      createHighlighter({
-        themes: [coldTheme],
-        langs: MD_CODE_LANGS,
-        // 默认的 Oniguruma 引擎依赖 WASM，在 Electron 渲染进程里加载会失败，
-        // 失败又被上层静默降级成纯文本，表现就是"代码完全没有颜色"。
-        engine: createJavaScriptRegexEngine()
-      })
-    )
+async function ensureCore(): Promise<HighlighterCore> {
+  corePromise ??= (async () => {
+    const [{ createHighlighterCore }, { createJavaScriptRegexEngine }] = await Promise.all([
+      import('shiki/core'),
+      import('shiki/engine/javascript')
+    ])
+    return createHighlighterCore({
+      themes: [coldTheme],
+      langs: [],
+      // 默认的 Oniguruma 引擎依赖 WASM，在 Electron 渲染进程里加载会失败，
+      // 失败又被上层静默降级成纯文本，表现就是"代码完全没有颜色"。
+      engine: createJavaScriptRegexEngine()
+    })
+  })()
+  return corePromise
+}
+
+/** shiki 收录语言的动态入口：全部语言都能按需加载，但只有用到的才下载。 */
+async function languageLoader(id: string): Promise<LanguageLoader | null> {
+  const { bundledLanguages } = await import('shiki')
+  const map = bundledLanguages as unknown as Record<string, LanguageLoader | undefined>
+  return map[id] ?? null
+}
+
+/**
+ * 高亮一段代码；语言不可用或高亮失败时返回 null（调用方保留纯文本）。
+ */
+export async function highlightCode(code: string, rawLang: string): Promise<string | null> {
+  if (isPlainTextLanguage(rawLang)) return null
+  const id = normalizeCodeLanguage(rawLang)
+  if (!id) return null
+
+  try {
+    const core = await ensureCore()
+    if (!loadedLanguages.has(id)) {
+      const loader = await languageLoader(id)
+      if (!loader) return null
+      await core.loadLanguage(loader as Parameters<HighlighterCore['loadLanguage']>[0])
+      loadedLanguages.add(id)
+    }
+    const full = core.codeToHtml(code, { lang: id, theme: MD_THEME })
+    const open = full.indexOf('<code')
+    const start = full.indexOf('>', open) + 1
+    const end = full.lastIndexOf('</code>')
+    return start > 0 && end > start ? full.slice(start, end) : null
+  } catch {
+    // 语言未收录 / 加载失败：保持纯文本，不报错
+    return null
   }
-  return highlighterPromise
+}
+
+/** 该语言是否已经加载过（测试与调试用）。 */
+export function isLanguageLoaded(rawLang: string): boolean {
+  const id = normalizeCodeLanguage(rawLang)
+  return Boolean(id && loadedLanguages.has(id))
 }
