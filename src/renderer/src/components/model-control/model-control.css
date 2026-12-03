@@ -258,9 +258,15 @@
 }
 
 /* ── 档位入口 ── */
+/*
+ * 固定槽位：开关前后档位标签会出现/消失，如果槽位宽度跟着变，
+ * 右对齐的整组控件会整体左移，用户点完开关鼠标就"跑"了。
+ * 这里让槽位宽度恒定，标签只在槽位内显隐。
+ */
 .mc-effort {
   position: relative;
   flex: none;
+  width: 64px;
 }
 
 .mc-level {
@@ -268,13 +274,14 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-width: 58px;
+  width: 100%;
   padding: 3px 8px;
   border: 1px solid var(--mc-line);
   border-radius: 999px;
   background: var(--mc-inset);
   font-size: 11px;
   color: var(--mc-ink);
+  box-sizing: border-box;
 }
 
 .mc-level[hidden] {
