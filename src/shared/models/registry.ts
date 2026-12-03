@@ -83,8 +83,9 @@ function normalizeCapability(input: unknown, fallbackStyle: ReasoningStyle): Rea
     ? (raw.style as ReasoningStyle)
     : fallbackStyle
   const preset = capabilityForStyle(style)
-  const levels = normalizeLevels(raw.levels)
-  const effectiveLevels = levels.length > 0 ? levels : preset.levels
+  // 显式提交空数组表示「该模型不支持思考」；字段缺省才回退预设。
+  const providedLevels = Array.isArray(raw.levels) ? normalizeLevels(raw.levels) : null
+  const effectiveLevels = providedLevels ?? preset.levels
   return {
     style,
     levels: effectiveLevels,
@@ -98,7 +99,7 @@ function normalizeCapability(input: unknown, fallbackStyle: ReasoningStyle): Rea
 /** 规范化单个模型；字段缺失或非法的条目返回 null。 */
 export function normalizeModelProfile(input: unknown): ModelProfile | null {
   if (!input || typeof input !== 'object') return null
-  const raw = input as Partial<ModelProfile> & { style?: ReasoningStyle }
+  const raw = input as Partial<ModelProfile> & ModelProfileInput
   const label = typeof raw.label === 'string' ? raw.label.trim() : ''
   const baseUrl = typeof raw.baseUrl === 'string' ? raw.baseUrl.trim() : ''
   const model = typeof raw.model === 'string' ? raw.model.trim() : ''
@@ -106,6 +107,13 @@ export function normalizeModelProfile(input: unknown): ModelProfile | null {
 
   const kind: ModelKind = VALID_KINDS.includes(raw.kind as ModelKind) ? (raw.kind as ModelKind) : 'chat'
   const fallbackStyle = kind === 'image' ? 'none' : detectStyleFromBaseUrl(baseUrl)
+  // 录入表单提交的是扁平字段（style/levels/canDisable），历史数据里也可能直接存 reasoning 对象；
+  // 两种形态都要认，否则用户在表单里勾的档位会被静默丢回厂商预设。
+  const reasoningSource: Partial<ReasoningCapability> | undefined =
+    raw.reasoning ??
+    (raw.levels !== undefined || raw.canDisable !== undefined
+      ? { levels: raw.levels, canDisable: raw.canDisable }
+      : undefined)
   return {
     id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : makeId(),
     kind,
@@ -118,7 +126,7 @@ export function normalizeModelProfile(input: unknown): ModelProfile | null {
         : undefined,
     reasoning: kind === 'image'
       ? capabilityForStyle('none')
-      : normalizeCapability(raw.reasoning, raw.style ?? fallbackStyle),
+      : normalizeCapability(reasoningSource, raw.style ?? fallbackStyle),
     contextWindow: typeof raw.contextWindow === 'number' && raw.contextWindow > 0 ? raw.contextWindow : undefined,
     vision: raw.vision === true,
   }

@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import {
   clampLevel,
+  selectableLevels,
   type EffortLevel,
   type ModelProfile,
   type ReasoningLevel,
@@ -62,8 +63,8 @@ export function ModelThinkingControl(props: ModelThinkingControlProps): JSX.Elem
   const supported: EffortLevel[] = capability?.levels ?? []
   const canDisable = capability?.canDisable ?? true
   const effective = capability ? clampLevel(supported, level, canDisable) : 'off'
-  const selectableLevels: ReasoningLevel[] =
-    supported.length === 0 ? [] : canDisable ? ['off', ...supported] : [...supported]
+  // 档位列表完全来自模型声明的能力，不在界面里写死
+  const selectableLevelsList: ReasoningLevel[] = selectableLevels(supported, canDisable)
 
   useEffect(() => {
     if (!open) return
@@ -211,7 +212,7 @@ export function ModelThinkingControl(props: ModelThinkingControlProps): JSX.Elem
                 <span aria-hidden="true">‹</span> 推理等级
               </button>
               <div className="mc-sub-list" role="listbox" aria-label="选择推理等级">
-                {selectableLevels.map((item) => (
+                {selectableLevelsList.map((item) => (
                   <button
                     type="button"
                     key={item}
