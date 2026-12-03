@@ -47,6 +47,20 @@ export function IconMic(p: P): JSX.Element {
 export function IconSend(p: P): JSX.Element {
   return <I {...p} d="M8 12.5V3.5M5 6.5 8 3.5 11 6.5" />
 }
+/** 聊天发送键专用：更粗、更饱满的上行箭头。 */
+export function IconArrowUp(p: P): JSX.Element {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden {...p}>
+      <path
+        d="M9 3.6v10.8M3.9 8.7 9 3.6l5.1 5.1"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
 export function IconGear(p: P): JSX.Element {
   return <I {...p} d="M8 10.2A2.2 2.2 0 1 0 8 5.8a2.2 2.2 0 0 0 0 4.4ZM8 2.5v1.3M8 12.2v1.3M3.3 4.2l.9.9M11.8 10.9l.9.9M2.5 8h1.3M12.2 8h1.3M3.3 11.8l.9-.9M11.8 5.1l.9-.9" />
 }

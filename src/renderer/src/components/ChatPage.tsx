@@ -34,7 +34,7 @@ import { ChannelConfirmCard } from './ChannelConfirmCard'
 import { useAsrDraft } from '../hooks/useAsrDraft'
 import { useVoicePipeline } from '../hooks/useVoicePipeline'
 import { loadVoiceSettings } from '../lib/voiceSettings'
-import { IconMic } from './workbench/icons'
+import { IconArrowUp, IconMic, IconStop } from './workbench/icons'
 
 import { ChatTypingIndicator } from './ChatTypingIndicator'
 import { MarkdownContent } from './MarkdownContent'
@@ -1207,18 +1207,18 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
                   void window.ackem.stopChat().then((result) => {
                     if (!result.stopped) { setStopping(false); stoppedRef.current = false }
                   }).catch(() => { setStopping(false); stoppedRef.current = false; pushToast('停止失败，请重试') })
-                }}><span aria-hidden="true">■</span></button> : <button
+                }}><IconStop width={13} height={13} /></button> : <button
                 type="button"
                 disabled={busy || !embeddingChatReady || (!input.trim() && !images.length && !files.length) || attachmentsInput.pending}
                 aria-label="发送消息"
                 title="发送消息（Enter）"
                 onClick={() => void send()}
-                className="chat-send-btn inline-flex h-10 w-14 shrink-0 items-center justify-center text-sm font-medium disabled:opacity-50"
+                className="chat-send-btn inline-flex h-10 w-14 shrink-0 items-center justify-center disabled:opacity-50"
               >
                 {busy ? (
                   <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent opacity-80" />
                 ) : (
-                  '↑'
+                  <IconArrowUp width={20} height={20} />
                 )}
               </button>}
             </div>

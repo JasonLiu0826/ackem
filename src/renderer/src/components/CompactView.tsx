@@ -8,6 +8,7 @@ import { useCompanionAvatar } from '../hooks/useCompanionAvatar'
 import { ArcMenu } from './ArcMenu'
 import { CompanionAvatar } from './CompanionAvatar'
 import { LightCore } from './LightCore'
+import { IconArrowUp } from './workbench/icons'
 
 type Bubble = { text: string; id: number }
 
@@ -166,9 +167,9 @@ export function CompactView(): JSX.Element {
             type="button"
             disabled={busy || !input.trim()}
             onClick={handleSend}
-            className="chat-send-btn flex h-9 w-10 shrink-0 items-center justify-center text-sm disabled:opacity-50"
+            className="chat-send-btn flex h-9 w-10 shrink-0 items-center justify-center disabled:opacity-50"
           >
-            →
+            <IconArrowUp width={18} height={18} />
           </button>
         </div>
         <div
