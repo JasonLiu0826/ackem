@@ -54,6 +54,8 @@ export function ModelThinkingControl(props: ModelThinkingControlProps): JSX.Elem
 
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<PanelView>('main')
+  /** 面板相对座位的右移量：让它向窗口右侧展开，避免压住中间内容。 */
+  const [panelShift, setPanelShift] = useState(0)
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
@@ -62,6 +64,19 @@ export function ModelThinkingControl(props: ModelThinkingControlProps): JSX.Elem
   const effective = capability ? clampLevel(supported, level, canDisable) : 'off'
   const selectableLevels: ReasoningLevel[] =
     supported.length === 0 ? [] : canDisable ? ['off', ...supported] : [...supported]
+
+  useEffect(() => {
+    if (!open) return
+    const updateShift = (): void => {
+      const rect = triggerRef.current?.getBoundingClientRect()
+      if (!rect) return
+      // 面板右边缘贴住窗口右侧留 12px；座位已经很靠右时自然退回 0
+      setPanelShift(Math.max(0, window.innerWidth - 12 - rect.right))
+    }
+    updateShift()
+    window.addEventListener('resize', updateShift)
+    return () => window.removeEventListener('resize', updateShift)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -131,7 +146,12 @@ export function ModelThinkingControl(props: ModelThinkingControlProps): JSX.Elem
       </button>
 
       {open ? (
-        <div className="mc-panel" role="dialog" aria-label="模型与推理等级">
+        <div
+          className="mc-panel"
+          role="dialog"
+          aria-label="模型与推理等级"
+          style={{ right: -panelShift }}
+        >
           {view === 'main' ? (
             <>
               <div className="mc-panel-head">模型与推理</div>
