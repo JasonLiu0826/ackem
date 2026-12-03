@@ -17,16 +17,17 @@ import type {
 import { resolveCodeRoot } from '../ackemcode/ensureDaemon'
 import { loadSettings } from '../settings'
 import { AckemCodeKernelSync } from '../models/adapters/kernelSync'
-import { FileCredentialStore } from '../models/adapters/credentialStore'
 import { SettingsModelRepository } from '../models/adapters/settingsRepository'
 import { ModelRegistryService, ModelServiceError } from '../models/service'
+import { modelCredentialStore } from '../models/credentials'
 
 let cachedService: ModelRegistryService | null = null
 
 export function modelRegistryService(): ModelRegistryService {
   cachedService ??= new ModelRegistryService({
     repository: new SettingsModelRepository(),
-    credentials: new FileCredentialStore(),
+    // 与 credentials.ts 共用同一个实例：凭证存储带缓存，多实例会读到过期数据
+    credentials: modelCredentialStore(),
     kernel: new AckemCodeKernelSync(() => resolveCodeRoot()),
     fallbackApiKey: () => loadSettings().openaiApiKey ?? '',
   })

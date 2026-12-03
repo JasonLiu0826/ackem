@@ -56,6 +56,7 @@ export interface ModelProfileInput {
   style?: ReasoningStyle
   levels?: EffortLevel[]
   canDisable?: boolean
+  credentialId?: string
   contextWindow?: number
   vision?: boolean
 }

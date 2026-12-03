@@ -61,6 +61,8 @@ export function ModelRegistrySection(): JSX.Element {
   }
 
   const save = async (value: ModelFormValue, apiKey?: string): Promise<{ ok: boolean; message?: string }> => {
+    // 编辑时表单不带回凭证/上下文等字段，必须从现有 profile 继承，否则保存会丢密钥绑定
+    const existing = snapshot?.profiles.find((profile) => profile.id === value.id)
     const result = await registry.upsert({
       profile: {
         id: value.id,
@@ -71,6 +73,9 @@ export function ModelRegistrySection(): JSX.Element {
         style: value.style,
         levels: value.levels,
         canDisable: value.canDisable,
+        credentialId: existing?.credentialId,
+        contextWindow: existing?.contextWindow,
+        vision: existing?.vision
       },
       apiKey,
     })

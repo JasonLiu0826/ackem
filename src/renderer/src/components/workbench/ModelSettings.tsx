@@ -18,6 +18,8 @@ export function ModelSettings({ task, panel, onToggle, onClose }: { task: Workbe
   const open = panel !== null
   const [error, setError] = useState('')
   const [kernelLevels, setKernelLevels] = useState<EffortLevel[] | null>(null)
+  /** 弹层相对控件的右移量：与聊天页一致，右边缘对齐输入栏，避免压住中间内容。 */
+  const [panelShift, setPanelShift] = useState(0)
   const settings = useAppStore(state => state.settings)
   const models = resolveModelSettings(settings ?? {}).models.filter(profile => profile.kind === 'chat')
   const selected = models.find(profile => profile.id === settings?.workbenchModelId)
@@ -40,6 +42,21 @@ export function ModelSettings({ task, panel, onToggle, onClose }: { task: Workbe
   const trigger = useRef<HTMLButtonElement>(null)
   const root = useRef<HTMLDivElement>(null)
   useDismiss(open, onClose, root)
+
+  // 弹层右边缘对齐输入栏（root 的父容器），和聊天页的规则保持一致
+  useEffect(() => {
+    if (!open) return
+    const updateShift = (): void => {
+      const rootRect = root.current?.getBoundingClientRect()
+      if (!rootRect) return
+      const bar = root.current?.parentElement?.getBoundingClientRect()
+      const target = bar && bar.width > rootRect.width ? bar.right : rootRect.right
+      setPanelShift(Math.max(0, target - rootRect.right))
+    }
+    updateShift()
+    window.addEventListener('resize', updateShift)
+    return () => window.removeEventListener('resize', updateShift)
+  }, [open])
 
   // 内核才是工作页档位的权威来源：它知道自己当前模型支持哪些 effort。
   const loadEffortLevels = useCallback(() => {
@@ -93,7 +110,7 @@ export function ModelSettings({ task, panel, onToggle, onClose }: { task: Workbe
       aria-label="思考深度" aria-haspopup="dialog" aria-expanded={panel === 'effort'} onClick={() => onToggle('effort')}>
       {level.short} <small aria-hidden="true">▾</small>
     </button>
-    {panel === 'model' && <div className="wb-model-popover wb-picker" role="dialog" aria-label="选择模型">
+    {panel === 'model' && <div className="wb-model-popover wb-picker" role="dialog" aria-label="选择模型" style={{ right: -panelShift }}>
       <header><strong>选择模型</strong><code>{selected?.model ?? (settings?.ackemcodeIndependentLlm && settings.ackemcodeModel || settings?.model)}</code></header>
       <div className="wb-picker-list">
         <button type="button" disabled={saving} aria-pressed={!selected} onClick={() => void selectModel('')}>
@@ -109,7 +126,7 @@ export function ModelSettings({ task, panel, onToggle, onClose }: { task: Workbe
       </div>
       {error && <p className="wb-model-error" role="status">{error}</p>}
     </div>}
-    {panel === 'effort' && <div className={cx('wb-model-popover', max && 'is-max')} role="dialog" aria-label="思考深度">
+    {panel === 'effort' && <div className={cx('wb-model-popover', max && 'is-max')} role="dialog" aria-label="思考深度" style={{ right: -panelShift }}>
       <label className="wb-effort-label" htmlFor={`wb-effort-${task.id}`}>思考深度<span>{level.description}</span></label>
       <div className="wb-effort-slider" style={{ '--effort-progress': `${levels.length > 1 ? effortIndex / (levels.length - 1) * 100 : 0}%` } as CSSProperties}>
         <div className="wb-effort-track" aria-hidden="true">{max && <div className="wb-effort-particles">{Array.from({length:6},(_,index) => <i key={index} style={{'--particle-delay':`${-index * 0.45}s`,'--particle-y':`${[25,58,38,72,45,64][index]}%`} as CSSProperties}/>)}</div>}</div><div className="wb-effort-dots" aria-hidden="true">{levels.map(l => <i key={l.id}/>)}</div>
