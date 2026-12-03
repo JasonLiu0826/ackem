@@ -155,6 +155,11 @@ contextBridge.exposeInMainWorld('ackem', {
   setSettings: (patch: Partial<AppSettings>): Promise<AppSettings> =>
     ipcRenderer.invoke('settings:set', patch),
   models: {
+    onChanged: (fn: (patch: Pick<AppSettings, 'chatModels' | 'activeChatModelId' | 'workbenchModelId'>) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, patch: Pick<AppSettings, 'chatModels' | 'activeChatModelId' | 'workbenchModelId'>) => fn(patch)
+      ipcRenderer.on('models:changed', listener)
+      return () => { ipcRenderer.removeListener('models:changed', listener) }
+    },
     list: (): Promise<import('../shared/models').IpcResult<import('../shared/models').ModelsSnapshot>> =>
       ipcRenderer.invoke('models:list'),
     upsert: (

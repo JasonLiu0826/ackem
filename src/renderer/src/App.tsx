@@ -92,6 +92,9 @@ export default function App(): JSX.Element {
     if (t === 'gamemode') setSelectedGameId(null)
   }
   const setSettings = useAppStore((s) => s.setSettings)
+  useEffect(() => window.ackem?.models.onChanged(patch => {
+    useAppStore.setState(state => state.settings ? { settings: { ...state.settings, ...patch } } : {})
+  }), [])
   const pushToast = useAppStore((s) => s.pushToast)
   const toast = useAppStore((s) => s.toast)
   const chatResetKey = useAppStore((s) => s.chatResetKey)

@@ -46,7 +46,9 @@ export function useModelRegistry(): ModelRegistryState {
   }, [])
 
   useEffect(() => {
+    const unsubscribe = window.ackem.models.onChanged(() => void refresh())
     void refresh()
+    return unsubscribe
   }, [refresh])
 
   const apply = useCallback(

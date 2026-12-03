@@ -376,6 +376,7 @@ export type AckemApi = {
   getCreatorMemory: () => Promise<CreatorMemoryUiBundle>
   setSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>
   models: {
+    onChanged: (fn: (patch: Pick<AppSettings, 'chatModels' | 'activeChatModelId' | 'workbenchModelId'>) => void) => () => void
     list: () => Promise<import('../../shared/models').IpcResult<import('../../shared/models').ModelsSnapshot>>
     upsert: (
       input: import('../../shared/models').ModelUpsertInput

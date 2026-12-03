@@ -191,11 +191,9 @@ export function resolveModelSettings(settings: ModelSettingsSlice): ResolvedMode
   const existing = normalizeModelProfiles(settings.chatModels)
   const models = existing.length > 0 ? [...existing] : []
 
-  if (models.length === 0) {
+  if (!Array.isArray(settings.chatModels)) {
     const legacy = createProfileFromLegacy(settings)
     if (legacy) models.push(legacy)
-  }
-  if (!models.some((profile) => profile.kind === 'image')) {
     const image = createImageProfileFromLegacy(settings)
     if (image) models.push(image)
   }

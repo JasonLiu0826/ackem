@@ -123,7 +123,7 @@ export function SettingsPage(): JSX.Element {
     async (patch: Partial<AppSettings>, toast?: string) => {
       if (!form) return
       const merged = mergeSettingsDraft(form, patch)
-      const next = await window.ackem.setSettings(merged)
+      const next = await window.ackem.setSettings(prepareSettingsForSave(merged))
       applyPersisted(next)
       if (toast) pushToast(toast)
       return next

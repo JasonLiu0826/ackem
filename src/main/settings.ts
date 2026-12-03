@@ -1,3 +1,4 @@
+import { broadcastToRenderers } from './rendererBroadcast'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { app } from 'electron'
@@ -27,7 +28,6 @@ const defaultSettings: AppSettings = {
   outputTokensAuto: true,
   anthropicMaxTokens: 8192,
   model: 'gpt-4o-mini',
-  chatModels: [],
   chatThinkingLevel: 'off',
   workbenchThinkingLevel: 'high',
   timeoutMs: 120_000,
@@ -287,14 +287,14 @@ export function loadSettings(): AppSettings {
     let raw = readRawSettingsFile(p)
     if (!raw) {
       raw = migrateLegacySettingsIfNeeded(null)
-      if (!raw) return { ...defaultSettings }
+      if (!raw) return migrateModelSettings({ ...defaultSettings })
     } else {
       raw = migrateLegacySettingsIfNeeded(raw)
-      if (!raw) return { ...defaultSettings }
+      if (!raw) return migrateModelSettings({ ...defaultSettings })
     }
     return normalizeSettingsFile(raw)
   } catch {
-    return { ...defaultSettings }
+    return migrateModelSettings({ ...defaultSettings })
   }
 }
 
@@ -345,5 +345,15 @@ export function saveSettings(next: Partial<AppSettings>): AppSettings {
   })
 
   writeSettingsFile(merged)
-  return normalizeSettingsFile(merged)
+  const saved = normalizeSettingsFile(merged)
+  if ('chatModels' in patch || saved.activeChatModelId !== current.activeChatModelId ||
+      saved.workbenchModelId !== current.workbenchModelId ||
+      JSON.stringify(saved.chatModels) !== JSON.stringify(current.chatModels)) {
+    broadcastToRenderers('models:changed', {
+      chatModels: saved.chatModels,
+      activeChatModelId: saved.activeChatModelId,
+      workbenchModelId: saved.workbenchModelId
+    })
+  }
+  return saved
 }

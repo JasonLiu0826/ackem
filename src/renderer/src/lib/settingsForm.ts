@@ -17,8 +17,8 @@ export function normalizeSettingsDraft(s: AppSettings): AppSettings {
 }
 
 export function settingsDraftEquals(a: AppSettings, b: AppSettings): boolean {
-  const left = normalizeSettingsDraft(a)
-  const right = normalizeSettingsDraft(b)
+  const left = prepareSettingsForSave(a)
+  const right = prepareSettingsForSave(b)
   return JSON.stringify(left) === JSON.stringify(right)
 }
 
@@ -34,7 +34,8 @@ export function mergeSettingsDraft(form: AppSettings, patch: Partial<AppSettings
 
 /** SettingsPage.save 写入磁盘前的 payload */
 export function prepareSettingsForSave(form: AppSettings): AppSettings {
-  return normalizeSettingsDraft(form)
+  const { chatModels, activeChatModelId, workbenchModelId, chatThinkingLevel, ...draft } = normalizeSettingsDraft(form)
+  return draft
 }
 
 /** 保存后是否应提示「有未应用变更」（form 与磁盘一致则 false） */
