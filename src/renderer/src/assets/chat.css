@@ -184,8 +184,6 @@
   max-width: 100%;
   font-size: 12px;
 }
-.chat-input-wrap[data-thinking-toolbar] .mc-seat { flex: 0 1 auto; min-width: 0; }
-.chat-input-wrap[data-thinking-toolbar] .mc-trigger { width: auto; max-width: min(176px, 100%); }
-.chat-input-wrap[data-thinking-toolbar] .mc-level[hidden] { display: none; }
+.chat-input-wrap[data-thinking-toolbar] .mc-trigger { max-width: 100%; }
 .chat-input-wrap[data-thinking-toolbar] > .chat-mic-btn { grid-area: mic; }
 .chat-input-wrap[data-thinking-toolbar] > .chat-send-btn { grid-area: send; }

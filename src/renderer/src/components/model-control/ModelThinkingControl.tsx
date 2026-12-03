@@ -1,8 +1,11 @@
 /**
- * 模型 + 深度思考控件。
+ * 模型 + 推理等级控件。
+ *
+ * 交互参考 DeepSeek Harness：只保留一个座位（模型名 + 当前等级），
+ * 点开是两行菜单（模型 / 推理等级），再进入对应列表选择。
+ * 这样没有独立开关和档位条，也就没有布局位移与空白槽位。
  *
  * 纯展示组件：不读写设置、不发请求，只通过回调上报选择结果。
- * 聊天页、工作页、以及将来任何宿主都可以直接复用。
  */
 import { useEffect, useRef, useState } from 'react'
 
@@ -30,7 +33,7 @@ const LEVEL_DESC: Record<ReasoningLevel, string> = {
   max: '最高思考深度',
 }
 
-const LEVEL_HINT: Partial<Record<ReasoningLevel, string>> = { low: 'Fast', max: 'Slow' }
+type PanelView = 'main' | 'models' | 'levels'
 
 export interface ModelThinkingControlProps {
   models: readonly ModelProfile[]
@@ -49,32 +52,32 @@ export function ModelThinkingControl(props: ModelThinkingControlProps): JSX.Elem
   const active = chatModels.find((model) => model.id === activeModelId) ?? chatModels[0]
   const capability = active?.reasoning
 
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [effortOpen, setEffortOpen] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [view, setView] = useState<PanelView>('main')
   const rootRef = useRef<HTMLDivElement>(null)
-  const seatRef = useRef<HTMLDivElement>(null)
-  const effortRef = useRef<HTMLDivElement>(null)
-  const rangeRef = useRef<HTMLInputElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
 
   const supported: EffortLevel[] = capability?.levels ?? []
   const canDisable = capability?.canDisable ?? true
   const effective = capability ? clampLevel(supported, level, canDisable) : 'off'
-  const thinkingOn = effective !== 'off'
-  const isMax = effective === 'max'
-  const effortIndex = Math.max(0, supported.indexOf(effective as EffortLevel))
-  const progress = supported.length > 1 ? (effortIndex / (supported.length - 1)) * 100 : 0
+  const selectableLevels: ReasoningLevel[] =
+    supported.length === 0 ? [] : canDisable ? ['off', ...supported] : [...supported]
 
   useEffect(() => {
-    if (!menuOpen && !effortOpen) return
+    if (!open) return
     const onPointerDown = (event: PointerEvent): void => {
       if (rootRef.current?.contains(event.target as Node)) return
-      setMenuOpen(false)
-      setEffortOpen(false)
+      setOpen(false)
+      setView('main')
     }
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
-      setMenuOpen(false)
-      setEffortOpen(false)
+      setView((current) => {
+        if (current !== 'main') return 'main'
+        setOpen(false)
+        triggerRef.current?.focus({ preventScroll: true })
+        return 'main'
+      })
     }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
@@ -82,190 +85,129 @@ export function ModelThinkingControl(props: ModelThinkingControlProps): JSX.Elem
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [menuOpen, effortOpen])
-
-  useEffect(() => {
-    if (!effortOpen) return
-    rangeRef.current?.focus({ preventScroll: true })
-  }, [effortOpen])
+  }, [open])
 
   if (!active) return <></>
 
-  function toggleThinking(): void {
-    if (!capability || disabled) return
-    if (thinkingOn) {
-      onLevelChange('off')
-      setEffortOpen(false)
-      return
-    }
-    const next = clampLevel(supported, capability.defaultLevel, canDisable)
-    onLevelChange(next)
-    setEffortOpen(true)
+  const close = (): void => {
+    setOpen(false)
+    setView('main')
   }
 
-  function selectLevel(next: ReasoningLevel): void {
+  const selectModel = (modelId: string): void => {
+    onModelChange(modelId)
+    close()
+  }
+
+  const selectLevel = (next: ReasoningLevel): void => {
     onLevelChange(next)
-    setMenuOpen(false)
+    close()
   }
 
   return (
     <div className="mc-root" data-surface={surface} ref={rootRef}>
-      <div className="mc-seat" ref={seatRef}>
-        <button
-          type="button"
-          className="mc-trigger"
-          aria-haspopup="dialog"
-          aria-expanded={menuOpen}
-          disabled={disabled}
-          onClick={(event) => {
-            event.stopPropagation()
-            setMenuOpen((open) => !open)
-            setEffortOpen(false)
-          }}
-        >
-          <span className="mc-model-name">{active.label}</span>
-          <span className="mc-caret" aria-hidden="true">▾</span>
-        </button>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="mc-trigger"
+        data-open={open || undefined}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        disabled={disabled}
+        title="模型与推理等级"
+        onClick={(event) => {
+          event.stopPropagation()
+          setOpen((current) => !current)
+          setView('main')
+        }}
+      >
+        <span className="mc-model-name">{active.label}</span>
+        {supported.length > 0 ? (
+          <span className="mc-level-badge" data-off={effective === 'off' || undefined}>
+            {LEVEL_LABEL[effective]}
+          </span>
+        ) : null}
+        <span className="mc-caret" aria-hidden="true">▾</span>
+      </button>
 
-        {menuOpen && (
-          <div className="mc-menu" role="dialog" aria-label="选择模型">
-            <div className="mc-menu-head">
-              <span className="mc-menu-title">选择模型</span>
-              <span className="mc-menu-id">{active.model}</span>
-            </div>
-            <div className="mc-menu-list">
-              {chatModels.map((model) => (
-                <button
-                  type="button"
-                  key={model.id}
-                  className="mc-menu-item"
-                  aria-pressed={model.id === active.id}
-                  onClick={() => {
-                    onModelChange(model.id)
-                    setMenuOpen(false)
-                    setEffortOpen(false)
-                  }}
-                >
-                  <span className="mc-check">{model.id === active.id ? '✓' : ''}</span>
-                  <span className="mc-item-label">{model.label}</span>
-                  <span className="mc-item-meta">{model.model}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {capability && supported.length > 0 && (
-        <>
-          <span className="mc-divider" aria-hidden="true" />
-          <button
-            type="button"
-            className="mc-think"
-            role="switch"
-            aria-checked={thinkingOn}
-            disabled={disabled}
-            data-locked={!canDisable}
-            title={canDisable ? '' : '该模型始终开启思考'}
-            onClick={toggleThinking}
-          >
-            <span>深度思考</span>
-            <span className="mc-track" aria-hidden="true">
-              <span className="mc-thumb" />
-            </span>
-          </button>
-
-          <div className="mc-effort" ref={effortRef}>
-            {thinkingOn ? (
-              <button
-                type="button"
-                className="mc-level"
-                aria-haspopup="dialog"
-                aria-expanded={effortOpen}
-                data-max={isMax}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  setEffortOpen((open) => !open)
-                  setMenuOpen(false)
-                }}
-              >
-                <span>{LEVEL_LABEL[effective]}</span>
-                <span className="mc-caret" aria-hidden="true">▾</span>
+      {open ? (
+        <div className="mc-panel" role="dialog" aria-label="模型与推理等级">
+          {view === 'main' ? (
+            <>
+              <div className="mc-panel-head">模型与推理</div>
+              <button type="button" className="mc-panel-row" onClick={() => setView('models')}>
+                <span className="mc-row-label">模型</span>
+                <span className="mc-row-value">{active.label}</span>
+                <span className="mc-row-chevron" aria-hidden="true">›</span>
               </button>
-            ) : (
-              // 关闭时也保留档位槽位，用「关」占位：既说明状态，也避免开关前后控件位移
-              <span className="mc-level is-off" aria-label="深度思考已关闭">关</span>
-            )}
-
-            {effortOpen && thinkingOn && (
-              <div className="mc-pop" role="dialog" aria-label="思考强度">
-                <div className="mc-pop-head">
-                  <span className="mc-pop-title">思考深度</span>
-                  <span className="mc-pop-desc">
-                    {LEVEL_LABEL[effective]} · {LEVEL_DESC[effective]}
-                  </span>
+              {supported.length > 0 ? (
+                <button type="button" className="mc-panel-row" onClick={() => setView('levels')}>
+                  <span className="mc-row-label">推理等级</span>
+                  <span className="mc-row-value">{LEVEL_LABEL[effective]}</span>
+                  <span className="mc-row-chevron" aria-hidden="true">›</span>
+                </button>
+              ) : (
+                <div className="mc-panel-row is-static">
+                  <span className="mc-row-label">推理等级</span>
+                  <span className="mc-row-value is-muted">不支持</span>
                 </div>
+              )}
+            </>
+          ) : null}
 
-                <div
-                  className="mc-slider"
-                  data-max={isMax}
-                  style={{ ['--mc-progress' as string]: `${progress}%` }}
-                >
-                  <div className="mc-track-bar" aria-hidden="true">
-                    {isMax && (
-                      <div className="mc-particles">
-                        {[25, 58, 38, 72, 45, 64].map((y, index) => (
-                          <i
-                            key={index}
-                            style={{
-                              ['--mc-particle-y' as string]: `${y}%`,
-                              ['--mc-particle-delay' as string]: `${-index * 0.45}s`,
-                            }}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <div className="mc-dots" aria-hidden="true">
-                    {supported.map((item) => (
-                      <i key={item} />
-                    ))}
-                  </div>
-                  <input
-                    ref={rangeRef}
-                    type="range"
-                    min={0}
-                    max={supported.length - 1}
-                    step={1}
-                    value={effortIndex}
-                    aria-valuetext={`${LEVEL_LABEL[effective]}，${LEVEL_DESC[effective]}`}
-                    onChange={(event) => {
-                      const next = supported[Number(event.target.value)]
-                      if (next) selectLevel(next)
-                    }}
-                  />
-                </div>
-
-                <div className="mc-stops">
-                  {supported.map((item) => (
-                    <button
-                      type="button"
-                      key={item}
-                      data-level={item}
-                      data-selected={item === effective}
-                      data-max={item === 'max'}
-                      onClick={() => selectLevel(item)}
-                    >
-                      {LEVEL_LABEL[item]}
-                      {LEVEL_HINT[item] ? <small>{LEVEL_HINT[item]}</small> : null}
-                    </button>
-                  ))}
-                </div>
+          {view === 'models' ? (
+            <>
+              <button type="button" className="mc-back" onClick={() => setView('main')}>
+                <span aria-hidden="true">‹</span> 模型
+              </button>
+              <div className="mc-sub-list" role="listbox" aria-label="选择模型">
+                {chatModels.map((model) => (
+                  <button
+                    type="button"
+                    key={model.id}
+                    className="mc-sub-item"
+                    role="option"
+                    aria-selected={model.id === active.id}
+                    onClick={() => selectModel(model.id)}
+                  >
+                    <span className="mc-sub-text">
+                      <span className="mc-sub-label">{model.label}</span>
+                      <span className="mc-sub-meta">{model.model}</span>
+                    </span>
+                    <span className="mc-check">{model.id === active.id ? '✓' : ''}</span>
+                  </button>
+                ))}
               </div>
-            )}
-          </div>
-        </>
-      )}
+            </>
+          ) : null}
+
+          {view === 'levels' ? (
+            <>
+              <button type="button" className="mc-back" onClick={() => setView('main')}>
+                <span aria-hidden="true">‹</span> 推理等级
+              </button>
+              <div className="mc-sub-list" role="listbox" aria-label="选择推理等级">
+                {selectableLevels.map((item) => (
+                  <button
+                    type="button"
+                    key={item}
+                    className="mc-sub-item"
+                    role="option"
+                    aria-selected={item === effective}
+                    onClick={() => selectLevel(item)}
+                  >
+                    <span className="mc-sub-text">
+                      <span className="mc-sub-label">{LEVEL_LABEL[item]}</span>
+                      <span className="mc-sub-meta">{LEVEL_DESC[item]}</span>
+                    </span>
+                    <span className="mc-check">{item === effective ? '✓' : ''}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }
