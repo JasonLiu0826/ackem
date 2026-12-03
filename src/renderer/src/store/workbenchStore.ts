@@ -1,4 +1,4 @@
-import { modelDisplayMessage } from '../../../shared/models/errorMessage'
+import { modelDisplayMessage, userFacingError } from '../../../shared/models/errorMessage'
 import type { TaskSnapshot, TaskState, TaskEvent, WorkScheduling } from '../../../shared/tasks'
 import {executionResultText,isTaskExecutionSettled} from '../../../shared/tasks'
 import { create } from 'zustand'
@@ -490,7 +490,7 @@ function persist(s: PersistShape): void {
       window.clearTimeout(catalogTimer)
       catalogTimer = window.setTimeout(() => {
         void window.ackem.workbench.saveCatalog(catalog).catch((error) =>
-          useAppStore.getState().pushToast(`任务保存失败：${String(error)}`))
+          useAppStore.getState().pushToast(userFacingError(error, '任务保存失败，请重试。')))
       }, 400)
     }
   } catch {
@@ -676,7 +676,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
         return next
         })
         await saveCatalogImmediately(get())
-      }catch(error){useAppStore.getState().pushToast(String(error))}
+      }catch(error){useAppStore.getState().pushToast(userFacingError(error))}
     },
 
     setComposerDraft: (taskId, text) =>
@@ -751,7 +751,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
           if (!result.ok) throw new Error('权限模式未生效')
           saveTask(taskId, task=>task.desiredPermissionMutationId!==mutationId?task:result.policyRevision!==undefined&&result.policyRevision<(task.policyRevision??0)?({...task,desiredPermissionMutationId:undefined}):({...task,trust,policyRevision:Math.max(task.policyRevision??0,result.policyRevision??0),desiredPermissionMutationId:undefined}))
           set({ trustConfirmOpen: false })
-        } catch (error) {saveTask(taskId,t=>t.desiredPermissionMutationId===mutationId?{...t,desiredPermissionMutationId:undefined}:t);useAppStore.getState().pushToast(String(error))}
+        } catch (error) {saveTask(taskId,t=>t.desiredPermissionMutationId===mutationId?{...t,desiredPermissionMutationId:undefined}:t);useAppStore.getState().pushToast(userFacingError(error))}
       })()
     },
 
@@ -834,12 +834,12 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
       const task = get().tasks.find((t) => t.id === taskId)
       if (!task) return
       const pending=task.turns.filter(t=>t.inputState==='sending'||t.inputState==='received'||!task.coordinatorTaskId&&task.status==='unknown'&&t.id===task.turns.at(-1)?.id)
-      for(const turn of pending){markTurn(taskId,turn.id,t=>({...t,inputState:'cancelled',thoughtCancelled:true,processSummary:'正在停止这条输入…'}));void (inAckemArea(task)?window.ackem.tasks.cancel(turn.id):window.ackem.workbench.cancelInput(turn.id)).then(()=>saveTask(taskId,current=>({...current,status:current.turns.at(-1)?.id===turn.id&&!current.turns.some(t=>t.inputState==='sending'||t.inputState==='received')?'waiting':current.status,turns:current.turns.map(t=>t.id===turn.id?{...t,processSummary:'这条输入已停止'}:t)}))).catch(error=>{saveTask(taskId,current=>({...current,status:current.turns.at(-1)?.id===turn.id?'unknown':current.status}));useAppStore.getState().pushToast(String(error))})}
-      if(!task.coordinatorTaskId){if(!pending.length&&task.runtimeSessionId)void window.ackem.workbench.abort(task.runtimeSessionId).then(()=>get().hydrateRuntime()).catch(error=>useAppStore.getState().pushToast(String(error)));return}
+      for(const turn of pending){markTurn(taskId,turn.id,t=>({...t,inputState:'cancelled',thoughtCancelled:true,processSummary:'正在停止这条输入…'}));void (inAckemArea(task)?window.ackem.tasks.cancel(turn.id):window.ackem.workbench.cancelInput(turn.id)).then(()=>saveTask(taskId,current=>({...current,status:current.turns.at(-1)?.id===turn.id&&!current.turns.some(t=>t.inputState==='sending'||t.inputState==='received')?'waiting':current.status,turns:current.turns.map(t=>t.id===turn.id?{...t,processSummary:'这条输入已停止'}:t)}))).catch(error=>{saveTask(taskId,current=>({...current,status:current.turns.at(-1)?.id===turn.id?'unknown':current.status}));useAppStore.getState().pushToast(userFacingError(error))})}
+      if(!task.coordinatorTaskId){if(!pending.length&&task.runtimeSessionId)void window.ackem.workbench.abort(task.runtimeSessionId).then(()=>get().hydrateRuntime()).catch(error=>useAppStore.getState().pushToast(userFacingError(error)));return}
       void window.ackem.tasks.stop(task.coordinatorTaskId).then(async () => {
         const snapshot = await window.ackem.tasks.snapshot(task.coordinatorTaskId!)
         if (snapshot) get().applyTaskSnapshot(snapshot)
-      }).catch((error) => useAppStore.getState().pushToast(String(error)))
+      }).catch((error) => useAppStore.getState().pushToast(userFacingError(error)))
       const last = task.turns[task.turns.length - 1]
       if (last) markTurn(taskId, last.id, (turn) => ({ ...turn, processSummary: '正在请求停止…' }))
     },
@@ -921,7 +921,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
         markTurn(taskId, turnId, (turn) => ({
           ...turn, approval: turn.approval ? { ...turn.approval, resolved } : undefined
         }), resolved === 'allow' ? 'running' : 'waiting')
-      }).catch((error) => useAppStore.getState().pushToast(String(error)))
+      }).catch((error) => useAppStore.getState().pushToast(userFacingError(error)))
     },
     answerQuestion: (taskId, turnId, answers, cancelled = false) => {
       const task = get().tasks.find((item) => item.id === taskId)
@@ -933,7 +933,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
         markTurn(taskId, turnId, (turn) => ({ ...turn,
           approval: turn.approval ? { ...turn.approval, resolved: cancelled ? 'deny' : 'allow' } : undefined
         }), 'running')
-      }).catch((error) => useAppStore.getState().pushToast(String(error)))
+      }).catch((error) => useAppStore.getState().pushToast(userFacingError(error)))
     },
 
     openRail: (tab) =>
@@ -1009,7 +1009,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
         if (!source && task.cwd) {
           void window.ackem.workbench.readFile({ cwd: task.cwd, path }).then((content) => {
             saveTask(task.id, (current) => withPane(current, { docSource: content }))
-          }).catch((error) => useAppStore.getState().pushToast(String(error)))
+          }).catch((error) => useAppStore.getState().pushToast(userFacingError(error)))
         }
         return { ...s, ...next }
       }),
@@ -1124,7 +1124,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
         saveTask(get().selectedTaskId, (task) => withPane(task, {
           fileRecents: [{ name, folder: folderName(cwd), path }, ...task.pane.fileRecents]
         }))
-      }).catch((error) => useAppStore.getState().pushToast(String(error)))
+      }).catch((error) => useAppStore.getState().pushToast(userFacingError(error)))
     },
     openFileRecent: (path) => get().openPath(path),
     setTerminalInput: (terminalInput) =>
@@ -1150,7 +1150,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
             id: nid(), text: result.output || '命令已执行', kind: 'out'
           }]
         }))
-      }).catch((error) => useAppStore.getState().pushToast(String(error)))
+      }).catch((error) => useAppStore.getState().pushToast(userFacingError(error)))
     },
     setNewWorkspaceOpen: (newWorkspaceOpen) => set({ newWorkspaceOpen }),
     setNewTaskOpen: (newTaskOpen) => set({ newTaskOpen }),
@@ -1218,11 +1218,11 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
             set((state) => ({ ...state, ...restored }))
             localStorage.setItem(STORAGE_KEY, JSON.stringify(restored))
           }
-        } catch (error) { useAppStore.getState().pushToast(`任务目录读取失败：${String(error)}`) }
+        } catch (error) { useAppStore.getState().pushToast(userFacingError(error, '任务目录读取失败，请重试。')) }
       }
       if (window.ackem.tasks) {
         try { for (const snapshot of await window.ackem.tasks.list()) get().applyTaskSnapshot(snapshot) }
-        catch(error) { useAppStore.getState().pushToast(`任务状态读取失败：${String(error)}`) }
+        catch(error) { useAppStore.getState().pushToast(userFacingError(error, '任务状态读取失败，请重试。')) }
       }
       for (const task of get().tasks) {
         if (task.coordinatorTaskId) continue
@@ -1249,7 +1249,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
             runtimeQueue: queue.items
           }))
         } catch(error) {
-          saveTask(task.id, (current) => ({ ...current, status: 'unknown',turns:current.turns.map((turn,index)=>index===current.turns.length-1?{...turn,processSummary:`无法连接或核对 AckemCode：${String(error)}`} :turn) }))
+          saveTask(task.id, (current) => ({ ...current, status: 'unknown',turns:current.turns.map((turn,index)=>index===current.turns.length-1?{...turn,processSummary:`无法连接 AckemCode，正在核对状态。`} :turn) }))
         }
       }
     },
@@ -1431,13 +1431,13 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
     },
     runQueuedNow:async(taskId,itemId)=>{
       const task=get().tasks.find(t=>t.id===taskId);if(!task)return
-      try{if(task.coordinatorTaskId)await window.ackem.tasks.runQueuedNow(task.coordinatorTaskId);else if(itemId)await window.ackem.workbench.promoteInput(itemId);await get().hydrateRuntime()}catch(error){useAppStore.getState().pushToast(String(error))}
+      try{if(task.coordinatorTaskId)await window.ackem.tasks.runQueuedNow(task.coordinatorTaskId);else if(itemId)await window.ackem.workbench.promoteInput(itemId);await get().hydrateRuntime()}catch(error){useAppStore.getState().pushToast(userFacingError(error))}
     },
     removeQueued: async (taskId, itemId) => {
       const task=get().tasks.find(t=>t.id===taskId)
-      if(task?.coordinatorTaskId){try{get().applyTaskSnapshot(await window.ackem.tasks.stop(task.coordinatorTaskId))}catch(error){useAppStore.getState().pushToast(String(error))}return}
+      if(task?.coordinatorTaskId){try{get().applyTaskSnapshot(await window.ackem.tasks.stop(task.coordinatorTaskId))}catch(error){useAppStore.getState().pushToast(userFacingError(error))}return}
       if(task?.turns.some(turn=>turn.id===itemId)){
-        try{await window.ackem.workbench.cancelInput(itemId);saveTask(taskId,t=>({...t,runtimeQueue:t.runtimeQueue?.filter(item=>item.id!==itemId),turns:t.turns.map(turn=>turn.id===itemId?{...turn,inputState:'cancelled',processSummary:'已取消排队'}:turn)}))}catch(error){useAppStore.getState().pushToast(String(error))}return
+        try{await window.ackem.workbench.cancelInput(itemId);saveTask(taskId,t=>({...t,runtimeQueue:t.runtimeQueue?.filter(item=>item.id!==itemId),turns:t.turns.map(turn=>turn.id===itemId?{...turn,inputState:'cancelled',processSummary:'已取消排队'}:turn)}))}catch(error){useAppStore.getState().pushToast(userFacingError(error))}return
       }
       const sessionId = get().tasks.find((task) => task.id === taskId)?.runtimeSessionId
       if (!sessionId) return
@@ -1445,7 +1445,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => {
         await window.ackem.workbench.removeQueued({ sessionId, itemId })
         markTurn(taskId, `queued-${itemId}`, (turn) => ({ ...turn, processSummary: '已从队列移除' }))
         await get().hydrateRuntime()
-      } catch (error) { useAppStore.getState().pushToast(String(error)) }
+      } catch (error) { useAppStore.getState().pushToast(userFacingError(error)) }
     }
   }
 })
@@ -1504,6 +1504,16 @@ async function submitTaskRequest(localId: string,pinnedScope=false,scheduling?:W
   const text=task.composerDraft.trim(),attachments=[...task.composerAttachments]
   if(!text&&!attachments.length)return
   if(attachments.some(a=>!a.path)){useAppStore.getState().pushToast('附件路径不可用，请重新选择附件');return}
+  // 选中模型没有可用密钥时提前拦住，避免把必然失败的请求发给内核
+  const modelSnapshot = await window.ackem.models.list().catch(() => null)
+  const workbenchModelId = useAppStore.getState().settings?.workbenchModelId
+  const workbenchModel = workbenchModelId && modelSnapshot?.ok
+    ? modelSnapshot.data.profiles.find((profile) => profile.id === workbenchModelId)
+    : null
+  if (workbenchModel && !workbenchModel.hasKey) {
+    useAppStore.getState().pushToast('当前工作页模型未配置 API Key，请先在「设置 → 模型与 API」中填写后再发送。')
+    return
+  }
   const signature=JSON.stringify({text,attachments,cwd:task.cwd,trust:task.trust,effort:task.effort,executionMode:task.executionMode??'agent',scheduling})
   const retry=task.pendingSubmit?.signature===signature?task.pendingSubmit:undefined
   const requestId=retry?.requestId??crypto.randomUUID(),submittedAt=retry?.submittedAt??Date.now(),sequence=retry?.inputSequence??++inputSequence

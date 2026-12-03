@@ -18,6 +18,7 @@ import { useDismiss } from './ui/useDismiss'
 import { WbMenu } from './ui/WbMenu'
 import {LongTermControls} from './LongTermControls'
 import {canStopWorkbenchTask} from '../../lib/workPresentation'
+import { userFacingError } from '../../../../shared/models/errorMessage'
 import {WorkQueue} from './WorkQueue'
 
 const TRUSTS: { id: TrustLevel; label: string; cls: string }[] = [
@@ -215,6 +216,7 @@ function pathOf(file: File): string {
 }
 
 
-function useAppToast(text: string): void {
-  void import('../../store/appStore').then(({ useAppStore }) => useAppStore.getState().pushToast(text))
+function useAppToast(text: unknown): void {
+  void import('../../store/appStore').then(({ useAppStore }) =>
+    useAppStore.getState().pushToast(userFacingError(text)))
 }

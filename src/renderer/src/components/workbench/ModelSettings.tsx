@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useWorkbenchStore, type EffortLevel, type WorkbenchTask } from '../../store/workbenchStore'
 import { cx } from './ui/cx'
 import { resolveModelSettings } from '../../../../shared/models'
+import { userFacingError } from '../../../../shared/models/errorMessage'
 import { useAppStore } from '../../store/appStore'
 import { useDismiss } from './ui/useDismiss'
 import { EFFORT_ORDER, clampEffort, normalizeEffortLevels } from './effortLevels'
@@ -18,6 +19,8 @@ export function ModelSettings({ task, panel, onToggle, onClose }: { task: Workbe
   const open = panel !== null
   const [error, setError] = useState('')
   const [kernelLevels, setKernelLevels] = useState<EffortLevel[] | null>(null)
+  /** 模型是否有可用密钥；未知（尚未取到快照）时不拦截。 */
+  const [keyState, setKeyState] = useState<Record<string, boolean>>({})
   /** 弹层相对控件的右移量：与聊天页一致，右边缘对齐输入栏，避免压住中间内容。 */
   const [panelShift, setPanelShift] = useState(0)
   const settings = useAppStore(state => state.settings)
@@ -26,14 +29,18 @@ export function ModelSettings({ task, panel, onToggle, onClose }: { task: Workbe
   const [saving, setSaving] = useState(false)
   async function selectModel(id: string): Promise<void> {
     setError('')
+    if (keyState[id] === false) {
+      setError('该模型未配置 API Key，请先在「设置 → 模型与 API」中填写。')
+      return
+    }
     setSaving(true)
     try {
       const next = await window.ackem.setSettings({ workbenchModelId: id })
       useAppStore.getState().setSettings(next)
       onClose()
       trigger.current?.focus()
-    } catch {
-      setError('模型选择保存失败，请重试。')
+    } catch (error) {
+      setError(userFacingError(error, '模型选择保存失败，请重试。'))
     } finally {
       setSaving(false)
     }
@@ -75,6 +82,26 @@ export function ModelSettings({ task, panel, onToggle, onClose }: { task: Workbe
       alive = false
     }
   }, [])
+
+  // 密钥可用性：来自主进程快照（含全局 key 兜底），没有密钥的模型在工作页不可选
+  useEffect(() => {
+    if (!open) return
+    let alive = true
+    void window.ackem.models
+      .list()
+      .then((result) => {
+        if (!alive || !result.ok) return
+        const next: Record<string, boolean> = {}
+        for (const profile of result.data.profiles) next[profile.id] = profile.hasKey
+        setKeyState(next)
+      })
+      .catch(() => {
+        /* 快照失败时保持未知，不阻塞选择 */
+      })
+    return () => {
+      alive = false
+    }
+  }, [open, settings?.chatModels])
 
   useEffect(() => loadEffortLevels(), [loadEffortLevels, settings?.workbenchModelId])
   useEffect(() => {
@@ -119,12 +146,19 @@ export function ModelSettings({ task, panel, onToggle, onClose }: { task: Workbe
         {models.length > 0 && <small className="wb-picker-group">{(() => {
           try { return new URL(models[0].baseUrl).hostname } catch { return '已注册模型' }
         })()}</small>}
-        {models.map(profile => <button key={profile.id} type="button" disabled={saving}
-          aria-pressed={selected?.id === profile.id} onClick={() => void selectModel(profile.id)}>
-          <span>{selected?.id === profile.id && '✓'}</span><b>{profile.label}</b><code>{profile.model}</code>
-        </button>)}
+        {models.map(profile => {
+          const available = keyState[profile.id] !== false
+          return <button key={profile.id} type="button" disabled={saving || !available}
+            aria-pressed={selected?.id === profile.id} title={available ? undefined : '未配置密钥，请先在设置中填写'}
+            onClick={() => void selectModel(profile.id)}>
+            <span>{selected?.id === profile.id && '✓'}</span><b>{profile.label}</b>{!available && <em className="wb-picker-nokey">未配置密钥</em>}<code>{profile.model}</code>
+          </button>
+        })}
       </div>
       {error && <p className="wb-model-error" role="status">{error}</p>}
+      {selected && keyState[selected.id] === false ? (
+        <p className="wb-model-error" role="status">当前模型未配置 API Key，请先在「设置 → 模型与 API」中填写。</p>
+      ) : null}
     </div>}
     {panel === 'effort' && <div className={cx('wb-model-popover', max && 'is-max')} role="dialog" aria-label="思考深度" style={{ right: -panelShift }}>
       <label className="wb-effort-label" htmlFor={`wb-effort-${task.id}`}>思考深度<span>{level.description}</span></label>

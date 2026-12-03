@@ -1,7 +1,7 @@
 /**
  * 视觉层与主进程共用的错误文案翻译。
  *
- * 目标：不把厂商原始响应（可能含 key、request id、HTML）直接给用户；
+ * 目标：不把厂商原始响应（可能含 key、request id、HTML）直接给用户，
  * 同时保留本地应用自己写的中文提示。
  */
 
@@ -60,4 +60,27 @@ export function modelDisplayMessage(message: string): string {
     return '模型请求失败，请检查接口地址和模型设置。'
   }
   return text
+}
+
+/**
+ * 把异常对象转成给用户看的提示。
+ *
+ * 与 modelDisplayMessage 的区别：这里接受未知/Error 对象，并额外兜底
+ * 内核不可用、进程启动失败这类非模型错误，保证界面上不出现原始堆栈或 JSON。
+ */
+export function userFacingError(error: unknown, fallback = '操作失败，请稍后重试。'): string {
+  const raw =
+    error instanceof Error
+      ? error.message
+      : typeof error === 'string'
+        ? error
+        : error && typeof error === 'object' && 'message' in error && typeof (error as { message?: unknown }).message === 'string'
+          ? (error as { message: string }).message
+          : ''
+  if (!raw.trim()) return fallback
+  // 内核/进程层面的错误优先兜底，避免把 spawn/ENOENT 之类的原文抛给用户
+  if (/ackemcode\s*(?:未就绪|未连接|启动|超时)|daemon|内核未|spawn|ENOENT/i.test(raw)) {
+    return '工作运行时暂不可用，请稍后重试；若持续出现，请在设置中检查运行环境。'
+  }
+  return modelDisplayMessage(raw) || fallback
 }

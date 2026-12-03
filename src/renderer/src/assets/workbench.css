@@ -910,6 +910,8 @@
 .wb-picker b, .wb-picker code { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .wb-picker b { font-weight:normal; }
 .wb-picker code { margin-left:auto; color:var(--wb-muted); font-size:10px; }
+.wb-picker-nokey { flex:none; margin-left:auto; padding:1px 6px; border:1px solid var(--wb-line); border-radius:999px; color:var(--wb-amber); font-size:9.5px; font-style:normal; white-space:nowrap; }
+.wb .wb-picker-list button:disabled { opacity:.55; cursor:not-allowed; }
 .wb-effort-slider { position:relative; height:40px; margin:6px 0 0; }
 .wb-effort-track { position:absolute; inset:8px 0; border-radius:999px; background:linear-gradient(to right,#397cec var(--effort-progress),#484b52 var(--effort-progress)); }
 .wb-effort-dots { position:absolute; inset:0 12px; display:flex; justify-content:space-between; align-items:center; }
