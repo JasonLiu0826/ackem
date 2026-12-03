@@ -68,10 +68,14 @@ export function ModelThinkingControl(props: ModelThinkingControlProps): JSX.Elem
   useEffect(() => {
     if (!open) return
     const updateShift = (): void => {
+      const root = rootRef.current
       const rect = triggerRef.current?.getBoundingClientRect()
-      if (!rect) return
-      // 面板右边缘贴住窗口右侧留 12px；座位已经很靠右时自然退回 0
-      setPanelShift(Math.max(0, window.innerWidth - 12 - rect.right))
+      if (!root || !rect) return
+      // 对齐「主内容/输入框」的右边缘，而不是窗口右边：
+      // 面板挂在座位右侧，偏移量 = 宿主容器右边 - 座位右边。
+      const container = root.parentElement?.getBoundingClientRect()
+      const containerRight = container && container.width > rect.width ? container.right : window.innerWidth - 12
+      setPanelShift(Math.max(0, containerRight - rect.right))
     }
     updateShift()
     window.addEventListener('resize', updateShift)
