@@ -290,6 +290,18 @@
   pointer-events: none;
 }
 
+/* 关闭态：占住槽位但不显得可点 */
+.mc-level.is-off {
+  color: var(--mc-muted);
+  background: transparent;
+  border-color: var(--mc-line);
+  cursor: default;
+}
+
+.mc-level.is-off:hover {
+  border-color: var(--mc-line);
+}
+
 .mc-level:hover {
   border-color: color-mix(in srgb, var(--mc-accent) 45%, var(--mc-line));
 }

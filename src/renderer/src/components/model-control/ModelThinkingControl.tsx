@@ -176,22 +176,26 @@ export function ModelThinkingControl(props: ModelThinkingControlProps): JSX.Elem
           </button>
 
           <div className="mc-effort" ref={effortRef}>
-            <button
-              type="button"
-              className="mc-level"
-              hidden={!thinkingOn}
-              aria-haspopup="dialog"
-              aria-expanded={effortOpen}
-              data-max={isMax}
-              onClick={(event) => {
-                event.stopPropagation()
-                setEffortOpen((open) => !open)
-                setMenuOpen(false)
-              }}
-            >
-              <span>{LEVEL_LABEL[effective]}</span>
-              <span className="mc-caret" aria-hidden="true">▾</span>
-            </button>
+            {thinkingOn ? (
+              <button
+                type="button"
+                className="mc-level"
+                aria-haspopup="dialog"
+                aria-expanded={effortOpen}
+                data-max={isMax}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  setEffortOpen((open) => !open)
+                  setMenuOpen(false)
+                }}
+              >
+                <span>{LEVEL_LABEL[effective]}</span>
+                <span className="mc-caret" aria-hidden="true">▾</span>
+              </button>
+            ) : (
+              // 关闭时也保留档位槽位，用「关」占位：既说明状态，也避免开关前后控件位移
+              <span className="mc-level is-off" aria-label="深度思考已关闭">关</span>
+            )}
 
             {effortOpen && thinkingOn && (
               <div className="mc-pop" role="dialog" aria-label="思考强度">
