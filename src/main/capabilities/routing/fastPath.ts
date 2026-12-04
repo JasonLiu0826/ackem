@@ -33,6 +33,8 @@ export function matchExplicitCapability(
     const required = Array.isArray(view.descriptor.input?.required)
       ? (view.descriptor.input?.required as unknown[]).filter((item): item is string => typeof item === 'string')
       : []
+    // action 型能力（如日程增删改）参数语义复杂，交给路由分类器处理，快速通道不猜
+    if (required[0] === 'action') continue
     const args: Record<string, string> = {}
     if (rest && required[0]) args[required[0]] = rest
     return { view, command: command.trim(), args }

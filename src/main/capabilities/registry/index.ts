@@ -66,21 +66,37 @@ export class CapabilityRegistry {
     this.stateStore = new CapabilityStateStore(dataRoot)
   }
 
-  async boot(legacyViews: CapabilityView[] = []): Promise<void> {
+  async boot(
+    legacyViews: CapabilityView[] = [],
+    builtinDescriptors: CapabilityDescriptor[] = []
+  ): Promise<void> {
     const scan = scanCapabilityDirectory(this.dataRoot)
     this.scanErrors = scan.errors
     this.entries.clear()
 
+    // 代码内置规范卡片优先入册
+    for (const descriptor of builtinDescriptors) this.registerBuiltinEntry(descriptor)
+    const claimedLegacyIds = new Set(
+      builtinDescriptors
+        .map((descriptor) => descriptor.runtime?.legacyId)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0)
+    )
+
     const groups = new Map<string, LoadedCapabilityVersion[]>()
     for (const loaded of scan.versions) {
       const key = `${loaded.source}/${loaded.slug}`
+      if (this.entries.has(key)) continue
       const list = groups.get(key) ?? []
       list.push(loaded)
       groups.set(key, list)
     }
 
     for (const versions of groups.values()) this.registerDiskEntry(versions)
-    for (const legacy of legacyViews) this.registerLegacyEntry(legacy)
+    for (const legacy of legacyViews) {
+      const legacyId = legacy.descriptor.runtime?.legacyId
+      if (legacyId && claimedLegacyIds.has(legacyId)) continue
+      this.registerLegacyEntry(legacy)
+    }
 
     this.enforceCapacity()
     this.emit()
@@ -181,6 +197,24 @@ export class CapabilityRegistry {
   dispose(): void {
     this.stateStore.dispose()
     this.listeners.clear()
+  }
+
+  private registerBuiltinEntry(descriptor: CapabilityDescriptor): void {
+    const key = `${descriptor.source}/${descriptor.slug}`
+    const existing = this.stateStore.read(descriptor.source, descriptor.slug)
+    const state = existing ?? createDefaultState(descriptor, this.now())
+    state.versions = sortVersionsDesc([...new Set([...state.versions, descriptor.version])])
+    if (!state.versions.includes(state.activeVersion)) state.activeVersion = descriptor.version
+    const entry: RegistryEntry = {
+      source: descriptor.source,
+      slug: descriptor.slug,
+      versions: [],
+      descriptor,
+      state,
+      view: toCapabilityView(descriptor, state)
+    }
+    this.entries.set(key, entry)
+    if (!existing) this.persist(entry, true)
   }
 
   private registerDiskEntry(versions: LoadedCapabilityVersion[]): void {

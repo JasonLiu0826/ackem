@@ -34,6 +34,7 @@ export const SEARCH_CAPABILITY_DESCRIPTOR: CapabilityDescriptor = {
   risk: 'normal',
   exposeToModel: true,
   invocation: { primary: 'model', fallback: 'router', allowRepeatPerTurn: false, toolName: 'web_search' },
+  runtime: { type: 'inprocess', engine: 'ackem', legacyId: 'ackem/web-search@1.0.0' },
   version: '1.0.0',
   ui: { group: 'info' }
 }

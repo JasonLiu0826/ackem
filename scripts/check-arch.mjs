@@ -139,7 +139,10 @@ for (const file of files) {
         violations.push(`${rel(file)}: 能力实现不得直接依赖 ${rel(target)}（只能走 ports）`)
       }
       if (!inBuiltin && isInside(target, BUILTIN)) {
-        violations.push(`${rel(file)}: 能力平台不得直接 import 具体能力 ${rel(target)}（按 id 解析）`)
+        // runtime.ts 是能力平台的组装根：允许它注入内置能力卡片
+        if (!rel(file).endsWith('capabilities/runtime.ts')) {
+          violations.push(`${rel(file)}: 能力平台不得直接 import 具体能力 ${rel(target)}（按 id 解析）`)
+        }
       }
     }
   }

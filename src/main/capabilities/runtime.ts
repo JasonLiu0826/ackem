@@ -1,6 +1,7 @@
 import type { SkillInstance } from '../extensions/skills/types'
 import type { PluginInstance } from '../extensions/plugins/types'
 import { adaptLegacyExtensions } from './adapters/legacy'
+import { BUILTIN_CAPABILITY_DESCRIPTORS } from './builtin'
 import { CapabilityRegistry } from './registry'
 import { CapabilityInvoker } from './invoker'
 import { appendCapabilityAudit } from './audit'
@@ -58,7 +59,7 @@ export async function bootCapabilityRegistry(input: {
 }): Promise<{ registry: CapabilityRegistry; invoker: CapabilityInvoker }> {
   const registry = new CapabilityRegistry(input.dataRoot)
   const legacyViews = adaptLegacyExtensions(input.skills, input.plugins)
-  await registry.boot(legacyViews)
+  await registry.boot(legacyViews, BUILTIN_CAPABILITY_DESCRIPTORS)
   setCapabilityRegistry(registry)
 
   const invoker = new CapabilityInvoker({
