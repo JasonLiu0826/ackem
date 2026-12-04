@@ -407,6 +407,7 @@ export type AckemApi = {
       id: string,
       version: string
     ) => Promise<{ ok: boolean; view?: import('../../shared/capabilities').CapabilityView; error?: string }>
+    onChanged: (fn: (views: import('../../shared/capabilities').CapabilityView[]) => void) => () => void
   }
   getDataRoot: () => Promise<{ path: string; relativePath: string; mode: string; databasePath: string }>
   ensureLayout: () => Promise<{ path: string }>

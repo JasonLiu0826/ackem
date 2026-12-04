@@ -6,6 +6,7 @@ import { executeScheduleAction } from './builtin/schedule/handler'
 import { executeMemoryAction } from './builtin/memory/handler'
 import { recallMemoryFacts, rememberMemoryFact } from './adapters/legacyMemory'
 import { CapabilityRegistry } from './registry'
+import { broadcastToRenderers } from '../rendererBroadcast'
 import { CapabilityInvoker } from './invoker'
 import { appendCapabilityAudit } from './audit'
 
@@ -64,6 +65,14 @@ export async function bootCapabilityRegistry(input: {
   const legacyViews = adaptLegacyExtensions(input.skills, input.plugins)
   await registry.boot(legacyViews, BUILTIN_CAPABILITY_DESCRIPTORS)
   setCapabilityRegistry(registry)
+  // 能力列表/状态变化推送到渲染层，设置·能力页与路由面板共用
+  registry.onChange((views) => {
+    try {
+      broadcastToRenderers('capabilities:changed', views)
+    } catch {
+      /* 渲染层未就绪时忽略 */
+    }
+  })
 
   const invoker = new CapabilityInvoker({
     registry,

@@ -1089,7 +1089,12 @@ contextBridge.exposeInMainWorld('ackem', {
       id: string,
       version: string
     ): Promise<{ ok: boolean; view?: import('../shared/capabilities').CapabilityView; error?: string }> =>
-      ipcRenderer.invoke('capabilities:rollback', { id, version })
+      ipcRenderer.invoke('capabilities:rollback', { id, version }),
+    onChanged: (fn: (views: import('../shared/capabilities').CapabilityView[]) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, views: import('../shared/capabilities').CapabilityView[]) => fn(views)
+      ipcRenderer.on('capabilities:changed', listener)
+      return () => ipcRenderer.removeListener('capabilities:changed', listener)
+    }
   },
   onQzoneStatusChanged: (fn: (status: unknown) => void) => {
     ipcRenderer.removeAllListeners('qzone:status-changed')
