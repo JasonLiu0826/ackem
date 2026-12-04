@@ -17,7 +17,7 @@ export const MEMORY_CAPABILITY_DESCRIPTOR: CapabilityDescriptor = {
   name: '记忆',
   description: '长期记忆的写入、召回与维护；统一承接日记、回忆、生日与程序性记忆',
   domain: 'memory',
-  kind: 'service',
+  kind: 'tool',
   source: 'builtin',
   activation: 'active',
   triggers: {
@@ -25,6 +25,17 @@ export const MEMORY_CAPABILITY_DESCRIPTOR: CapabilityDescriptor = {
     keywords: ['记住', '回忆', '生日', '日记'],
     modes: ['engine_event', 'scheduled', 'dispatched']
   },
+  input: {
+    type: 'object',
+    properties: {
+      action: { type: 'string', enum: ['remember', 'recall'], description: '记 / 回忆' },
+      content: { type: 'string', description: '要记住的内容（remember）' },
+      query: { type: 'string', description: '回忆关键词（recall）' },
+      limit: { type: 'number', description: '返回条数，默认 8' }
+    },
+    required: ['action']
+  },
+  output: { format: 'text' },
   permissions: ['data_write'],
   limits: { timeoutMs: 10_000, maxOutputChars: 8_000 },
   risk: 'normal',

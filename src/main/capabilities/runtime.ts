@@ -3,6 +3,8 @@ import type { PluginInstance } from '../extensions/plugins/types'
 import { adaptLegacyExtensions } from './adapters/legacy'
 import { BUILTIN_CAPABILITY_DESCRIPTORS } from './builtin'
 import { executeScheduleAction } from './builtin/schedule/handler'
+import { executeMemoryAction } from './builtin/memory/handler'
+import { recallMemoryFacts, rememberMemoryFact } from './adapters/legacyMemory'
 import { CapabilityRegistry } from './registry'
 import { CapabilityInvoker } from './invoker'
 import { appendCapabilityAudit } from './audit'
@@ -81,6 +83,20 @@ export async function bootCapabilityRegistry(input: {
             userMessage: request.userMessage
           })
           if (!result.ok) throw new Error(result.error ?? '日程操作失败')
+          return { output: result.output, data: result.data }
+        })
+        continue
+      }
+      if (view.descriptor.id === 'builtin/memory@1.0.0') {
+        invoker.registerExecutor(view.descriptor.id, async ({ request }) => {
+          const result = executeMemoryAction(
+            {
+              remember: (content) => rememberMemoryFact(input.dataRoot, content),
+              recall: (query, limit) => recallMemoryFacts(input.dataRoot, query, limit)
+            },
+            isRecord(request.input) ? request.input : {}
+          )
+          if (!result.ok) throw new Error(result.error ?? '记忆操作失败')
           return { output: result.output, data: result.data }
         })
         continue
