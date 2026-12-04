@@ -46,5 +46,3 @@ export async function registerBuiltinSkills(registry: SkillRegistry): Promise<vo
   await registerBuiltinGrowthUnlock(registry)
   await registerBuiltinMediaCoWatch(registry)
 }
-
-export { PLACEHOLDER_SKILL_IDS } from './register-catalog'

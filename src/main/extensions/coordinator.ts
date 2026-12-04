@@ -23,9 +23,6 @@ import { registerBuiltinDesktopCompanion } from './plugins/builtin/desktop-compa
 import { registerBuiltinPlugins } from './plugins/builtin/register-placeholders'
 import { ensureVoicePipelineRuntime } from './plugins/builtin/tool/tts-voice/register'
 import { registerBuiltinSkills } from './skills/builtin/register-placeholders'
-import { registerPluginCatalogPlaceholders } from './plugins/builtin/register-catalog'
-import { registerPluginCatalogDeprecated } from './plugins/builtin/register-deprecated-catalog'
-import { registerSkillCatalogPlaceholders } from './skills/builtin/register-catalog'
 import { ensureCoreExtensionsActive } from './ensureCoreExtensions'
 import { ARCHIVED_PLUGIN_IDS, ARCHIVED_SKILL_IDS } from '../../shared/archivedExtensions'
 import { buildRuntimeContext } from '../context/runtimeContext'
@@ -85,9 +82,6 @@ export class ExtensionsCoordinator {
     await registerBuiltinDesktopCompanion(this.plugins)
     await registerBuiltinPlugins(this.plugins)
     await registerBuiltinSkills(this.skills)
-    await registerPluginCatalogPlaceholders(this.plugins)
-    await registerPluginCatalogDeprecated(this.plugins)
-    await registerSkillCatalogPlaceholders(this.skills)
     await ensureCoreExtensionsActive(this.plugins, this.skills)
 
     const ofuResult = await this.openforu.boot()

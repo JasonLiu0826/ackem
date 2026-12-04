@@ -19,8 +19,4 @@ export async function registerBuiltinPlugins(registry: PluginRegistry): Promise<
   await registerBuiltinForegroundDetect(registry)
 }
 
-/** 规划中的占位 Plugin ID（与 register-catalog 同源，FIX-031） */
-export { PLACEHOLDER_PLUGIN_IDS } from './register-catalog'
-
-/** 已下线 catalog Plugin ID（FIX-032） */
-export { CATALOG_DEPRECATED_PLUGIN_IDS as DEPRECATED_PLUGIN_IDS } from './register-deprecated-catalog'
+/** 内置 Plugin 注册入口（规划/下线占位已封存，见 _design/能力封存清单） */
