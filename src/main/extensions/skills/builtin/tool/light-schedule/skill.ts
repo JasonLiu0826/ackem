@@ -10,7 +10,7 @@ import {
   normalizeScheduleDate,
   removeScheduleItem,
   type ScheduleAction
-} from './scheduleStorage'
+} from '../../../../../capabilities/builtin/schedule/storage'
 
 function resolveDataRootForSkill(): string {
   try {

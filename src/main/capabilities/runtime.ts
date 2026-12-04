@@ -2,6 +2,7 @@ import type { SkillInstance } from '../extensions/skills/types'
 import type { PluginInstance } from '../extensions/plugins/types'
 import { adaptLegacyExtensions } from './adapters/legacy'
 import { BUILTIN_CAPABILITY_DESCRIPTORS } from './builtin'
+import { executeScheduleAction } from './builtin/schedule/handler'
 import { CapabilityRegistry } from './registry'
 import { CapabilityInvoker } from './invoker'
 import { appendCapabilityAudit } from './audit'
@@ -71,6 +72,19 @@ export async function bootCapabilityRegistry(input: {
   if (input.legacySkillExecutor) {
     for (const view of registry.list()) {
       if (view.descriptor.kind !== 'tool' && view.descriptor.kind !== 'prompt') continue
+      if (view.descriptor.id === 'builtin/schedule@1.0.0') {
+        // 统一日程服务：与旧 light-schedule skill 共用同一份 storage
+        invoker.registerExecutor(view.descriptor.id, async ({ request }) => {
+          const result = executeScheduleAction({
+            dataRoot: input.dataRoot,
+            args: isRecord(request.input) ? request.input : {},
+            userMessage: request.userMessage
+          })
+          if (!result.ok) throw new Error(result.error ?? '日程操作失败')
+          return { output: result.output, data: result.data }
+        })
+        continue
+      }
       invoker.registerExecutor(view.descriptor.id, async ({ view: capability, request }) => {
         const result = await input.legacySkillExecutor!({
           skillId: capability.descriptor.runtime?.legacyId ?? capability.descriptor.id,
