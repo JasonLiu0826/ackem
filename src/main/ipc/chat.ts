@@ -2,6 +2,7 @@ import { appendChatFiles } from '../chat/attachments'
 import { loadChatImages, imageParts } from '../chat/images'
 import { attachImagesToLastUser } from '../../shared/chatImages'
 import { getCapabilityInvoker } from '../capabilities/runtime'
+import { capabilityCatalogOverrides } from '../capabilities/routing/catalog'
 import { cancelSearchSetup } from '../ackemcode/webSearch'
 import { peekChannelPlan } from '../channel/lastPlan'
 import { createReplyTransport } from '../chat/replyTransport'
@@ -508,6 +509,12 @@ export function registerChatIpc(): void {
       catalogEntries = (extCoordinator?.getDispatchCatalog(sessionId) ?? [])
         .filter((e) => e.dispatch.mode === 'dispatched')
         .map(toCatalogEntry)
+      const overrides = capabilityCatalogOverrides()
+      if (overrides.length > 0) {
+        const byId = new Map(catalogEntries.map((entry) => [entry.id, entry]))
+        for (const entry of overrides) byId.set(entry.id, entry)
+        catalogEntries = [...byId.values()]
+      }
     } catch {
       catalogFailed = true
     }
