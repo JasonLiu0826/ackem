@@ -1,6 +1,7 @@
 import type { CapabilityDescriptor } from '../../../shared/capabilities'
 import { SEARCH_CAPABILITY_DESCRIPTOR } from './search/descriptor'
 import { SCHEDULE_CAPABILITY_DESCRIPTOR } from './schedule/descriptor'
+import { MEMORY_CAPABILITY_DESCRIPTOR } from './memory/descriptor'
 
 /**
  * 代码内置能力（规范卡片）。
@@ -9,5 +10,6 @@ import { SCHEDULE_CAPABILITY_DESCRIPTOR } from './schedule/descriptor'
  */
 export const BUILTIN_CAPABILITY_DESCRIPTORS: CapabilityDescriptor[] = [
   SEARCH_CAPABILITY_DESCRIPTOR,
-  SCHEDULE_CAPABILITY_DESCRIPTOR
+  SCHEDULE_CAPABILITY_DESCRIPTOR,
+  MEMORY_CAPABILITY_DESCRIPTOR
 ]
