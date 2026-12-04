@@ -394,6 +394,20 @@ export type AckemApi = {
       input: import('../../shared/models').ModelTestInput
     ) => Promise<import('../../shared/models').IpcResult<import('../../shared/models').ModelTestResult>>
   }
+  capabilities: {
+    list: () => Promise<import('../../shared/capabilities').CapabilityView[]>
+    get: (id: string) => Promise<import('../../shared/capabilities').CapabilityView | null>
+    errors: () => Promise<Array<{ path: string; issues: string[] }>>
+    counts: () => Promise<{ domains: Record<string, number>; exposedTools: number }>
+    setStatus: (
+      id: string,
+      status: 'active' | 'suspended' | 'disabled'
+    ) => Promise<{ ok: boolean; view?: import('../../shared/capabilities').CapabilityView; error?: string }>
+    rollback: (
+      id: string,
+      version: string
+    ) => Promise<{ ok: boolean; view?: import('../../shared/capabilities').CapabilityView; error?: string }>
+  }
   getDataRoot: () => Promise<{ path: string; relativePath: string; mode: string; databasePath: string }>
   ensureLayout: () => Promise<{ path: string }>
   openDataFolder: () => Promise<void>
