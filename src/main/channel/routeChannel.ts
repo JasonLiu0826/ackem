@@ -9,6 +9,7 @@ import { chatPlan, pendingPlan, pluginPlan } from './plans'
 import { isActionablePlan, splitUtterance } from './splitUtterance'
 import { writeGrounding } from './grounding'
 import { createRouteTrace, routeTraceClock, type RouteTrace } from './routeTrace'
+import { buildClarifyGrounding, shouldClarifyLowConfidence } from './routeConfidence'
 import { tryLearnedGate0 } from '../route/learnedGate'
 import { matchUserInvocationForDataRoot } from '../route/userInvocations.js'
 import { shouldProbe, recordProbeOutcome } from './residualProbe'
@@ -90,7 +91,17 @@ export async function routeChannel(input: RouteChannelInput): Promise<RouteChann
     }
     const plan = normalizeChannel(parsed, catalog, { userText: input.text, match, semantic: true })
     input.trace?.mark({ layer: 'normalize', ruleId: `semantic:${plan.channel}` })
-    input.onMilestone?.(
+    // P3 低置信门控：不悄悄派活，回 chat 追问
+    if (shouldClarifyLowConfidence(parsed, match.level)) {
+      input.trace?.mark({ layer: 'gate0', ruleId: 'clarify:low_confidence' })
+      input.onMilestone?.('想先确认一下你的意思…')
+      return {
+        plan: chatPlan('chat', { grounding: buildClarifyGrounding(parsed) }),
+        motive: { kind: 'none' },
+        match: null,
+        usedClassifier: true
+      }
+    }    input.onMilestone?.(
       plan.channel === 'work' ? '这项请求需要工作页执行' :
       plan.channel === 'plugin' ? '已匹配到可用能力' : '已确认本轮回应方式'
     )
