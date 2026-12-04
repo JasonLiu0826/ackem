@@ -71,6 +71,8 @@ export type ChannelTurnPhase = {
   preFromParallel?: PreLlmResult
   dispatchResult?: DispatchResult
   extraDispatchInjections: string[]
+  /** 本轮已由路由派发执行的工具名：chat 请求必须从工具清单里移除，避免双触发 */
+  suppressedToolNames: string[]
   resolvedMessageForKnowledge?: string
   dispatchMs: number
   cardClosed: boolean
@@ -131,6 +133,12 @@ export async function orchestrateChannelTurn(args: {
   let channelPending: ChannelPendingCard | undefined
   let preFromParallel: PreLlmResult | undefined
   const names = Object.fromEntries(catalogEntries.map((e) => [e.id, e.name]))
+  const suppressedToolNames: string[] = []
+  const suppressDispatchedTool = (extensionId: string | undefined): void => {
+    if (!extensionId || !extCoordinator) return
+    const toolName = extCoordinator.skills.get(extensionId)?.manifest.functionDef?.name
+    if (toolName && !suppressedToolNames.includes(toolName)) suppressedToolNames.push(toolName)
+  }
   const trace = createRouteTrace()
   let verdictLedgerFailed: string | null = null
 
@@ -193,6 +201,7 @@ export async function orchestrateChannelTurn(args: {
     else if (!actionLooksLive(exec) && exec.error) extraDispatchInjections.push(`【执行未完成】${exec.error}`)
     rememberChannelPlan(sessionId, plan, actionLooksLive(exec), chatTurn.turnId, exec)
     if (plan.channel === 'plugin' && plan.extensionId && actionLooksLive(exec)) {
+      suppressDispatchedTool(plan.extensionId)
       acceptDispatchExtension(root, plan.extensionId)
       rememberLastPlugin(
         sessionId,
@@ -452,6 +461,7 @@ export async function orchestrateChannelTurn(args: {
         else if (!actionLooksLive(exec) && exec.error) extraDispatchInjections.push(`【执行未完成】${exec.error}`)
         rememberChannelPlan(sessionId, routed.plan, actionLooksLive(exec), chatTurn.turnId, exec)
         if (routed.plan.channel === 'plugin' && routed.plan.extensionId && actionLooksLive(exec)) {
+          suppressDispatchedTool(routed.plan.extensionId)
           rememberLastPlugin(
             sessionId,
             routed.plan.extensionId,
@@ -499,6 +509,7 @@ export async function orchestrateChannelTurn(args: {
       preFromParallel,
       dispatchResult,
       extraDispatchInjections,
+      suppressedToolNames,
       resolvedMessageForKnowledge,
       dispatchMs,
       cardClosed: true,
@@ -540,6 +551,7 @@ export async function orchestrateChannelTurn(args: {
     preFromParallel,
     dispatchResult,
     extraDispatchInjections,
+    suppressedToolNames,
     resolvedMessageForKnowledge,
     dispatchMs,
     cardClosed: false,

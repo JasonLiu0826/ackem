@@ -209,6 +209,8 @@ export type BuildContextResult = {
   tracePreview?: unknown
   enterPlanMode?: boolean
   planTopic?: string
+  /** 本轮已由路由派发执行过的工具名：chat 请求不再提供这些工具，避免双触发 */
+  suppressedToolNames?: string[]
   channelPending?: {
     planId: string
     kind: 'create' | 'update' | 'work_job' | 'use_missing' | 'plugin_ask' | 'plugin_use'
@@ -540,6 +542,7 @@ export type AckemApi = {
     sessionId?: string
     targetAgentId?: string
     interactionSurface?: string
+    suppressedToolNames?: string[]
 
   }) => Promise<void>
   onChatWaveStart: (fn: (payload: { waveIndex: number; waveCount: number; newBubble: boolean }) => void) => void

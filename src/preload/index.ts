@@ -37,6 +37,8 @@ export type BuildContextResult = {
     extensionName: string
     kind: 'skill' | 'plugin' | 'gamemode'
   }
+  /** 本轮已由路由派发执行过的工具名：chat 请求不再提供这些工具，避免双触发 */
+  suppressedToolNames?: string[]
   useWaveChat?: boolean
   wavePlan?: WavePlan
   waveContext?: Record<string, unknown>

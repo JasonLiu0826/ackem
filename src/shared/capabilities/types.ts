@@ -74,6 +74,8 @@ export interface CapabilityInvocationPolicy {
   fallback?: 'model' | 'router'
   /** 同一轮允许重复调用（默认 false，只对确需重复的能力开启） */
   allowRepeatPerTurn?: boolean
+  /** 模型工具名（exposeToModel=true 时必填；保持旧工具名以兼容执行器） */
+  toolName?: string
 }
 
 export interface CapabilityTriggers {

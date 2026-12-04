@@ -83,7 +83,14 @@ export interface ModelFormDrawerProps {
   existing: readonly ModelProfile[]
   onClose: () => void
   onSave: (value: ModelFormValue, apiKey?: string) => Promise<{ ok: boolean; message?: string }>
-  onTest: (input: { baseUrl: string; apiKey: string; model: string }) => Promise<{ ok: boolean; latencyMs?: number; message?: string }>
+  onTest: (input: { baseUrl: string; apiKey: string; model: string }) => Promise<{ ok: boolean; latencyMs?: number; message?: string; nativeSearch?: 'supported' | 'unsupported' | 'unknown' }>
+}
+
+function nativeSearchHint(status?: 'supported' | 'unsupported' | 'unknown'): string {
+  if (status === 'supported') return ' · 原生搜索：支持'
+  if (status === 'unsupported') return ' · 原生搜索：不支持'
+  if (status === 'unknown') return ' · 原生搜索：未探测'
+  return ''
 }
 
 export function ModelFormDrawer(props: ModelFormDrawerProps): JSX.Element | null {
@@ -155,7 +162,7 @@ export function ModelFormDrawer(props: ModelFormDrawerProps): JSX.Element | null
     setTesting(false)
     setTestResult(
       result.ok
-        ? { ok: true, text: `连接正常${result.latencyMs ? ` · ${result.latencyMs}ms` : ''}` }
+        ? { ok: true, text: `连接正常${result.latencyMs ? ` · ${result.latencyMs}ms` : ''}${nativeSearchHint(result.nativeSearch)}` }
         : { ok: false, text: result.message ?? '连接失败' }
     )
   }

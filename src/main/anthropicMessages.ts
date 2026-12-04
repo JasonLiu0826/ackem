@@ -237,7 +237,10 @@ export async function streamAnthropicMessages(
   if (system) req.system = system
 
   const sendTools = !settings.disableChatTools
-  const toolsOpts: ToolsPayloadOptions = { settings }
+  const suppressedToolNames = Array.isArray(body.suppressedToolNames)
+    ? body.suppressedToolNames.filter((name): name is string => typeof name === 'string')
+    : undefined
+  const toolsOpts: ToolsPayloadOptions = { settings, suppressedToolNames }
   const streamRound1ToUi = !useKnowledgeCard && !usePlanDocumentCard
   const forcedWebSearchQueryRaw = (
     typeof body.forcedWebSearchQuery === 'string' ? body.forcedWebSearchQuery : ''

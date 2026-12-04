@@ -738,6 +738,7 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
             useWaveChat: chattingPrimary ? built.useWaveChat : undefined,
             wavePlan: chattingPrimary ? built.wavePlan : undefined,
             waveContext: chattingPrimary ? built.waveContext : undefined,
+            suppressedToolNames: built.suppressedToolNames,
             sessionId: activeSessionId,
             targetAgentId: agentChatTarget,
             interactionSurface: 'desktop_main'

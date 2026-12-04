@@ -933,6 +933,7 @@ export function registerChatIpc(): void {
       planDocumentTopic,
       dispatchBypassed: false,
       dispatchTriggered,
+      suppressedToolNames: Array.isArray(phase.suppressedToolNames) ? phase.suppressedToolNames : [],
       useWaveChat: useWaveChat && Boolean(wavePlan && waveContext),
       wavePlan,
       waveContext,

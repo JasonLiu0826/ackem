@@ -61,6 +61,16 @@ const VALID_PERMISSIONS = new Set<CapabilityPermission>([
   'system_notification'
 ])
 
+/**
+ * P2 工具白名单：只有这些旧技能继续暴露给模型（其余走路由/按需）。
+ * 控制常驻工具 schema 预算（≤6，含核心 append_memory/read_file/extract_facts）。
+ */
+const MODEL_TOOL_SKILL_IDS = new Set<string>([
+  'ackem/web-search@1.0.0',
+  'ackem/weather-sense@0.0.1',
+  'ackem/light-schedule@0.0.1'
+])
+
 function domainFor(id: string, name: string): CapabilityDomain {
   const parsed = parseCapabilityId(id)
   const slug = parsed?.slug ?? id.replace(/^.*\//, '').replace(/@.*$/, '')
@@ -202,9 +212,9 @@ export function adaptLegacySkill(instance: SkillInstance): CapabilityView {
     permissions,
     limits: { timeoutMs: manifest.timeoutMs ?? 10_000 },
     risk: 'normal',
-    exposeToModel: Boolean(manifest.functionDef) && status === 'active',
+    exposeToModel: Boolean(manifest.functionDef) && status === 'active' && MODEL_TOOL_SKILL_IDS.has(manifest.id),
     invocation: manifest.functionDef
-      ? { primary: 'model', fallback: 'router', allowRepeatPerTurn: false }
+      ? { primary: 'model', fallback: 'router', allowRepeatPerTurn: false, toolName: manifest.functionDef.name }
       : { primary: 'router', allowRepeatPerTurn: false },
     version,
     authoring: { by: 'builtin', createdAt: instance.installedAt },

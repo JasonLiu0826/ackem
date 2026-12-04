@@ -3,6 +3,8 @@
 import { createLogger } from './logger'
 import { notifyExtensionInvoke } from './extensions/extensionInvokeToast'
 import { getExtensionsCoordinator } from './extensions/runtime'
+import { CAPABILITY_CAPACITY } from '../shared/capabilities'
+import { getCapabilityRegistry } from './capabilities/runtime'
 import type { SkillFunctionDef } from './extensions/skills/types'
 import type { SkillResult } from './extensions/skills/types'
 
@@ -31,8 +33,31 @@ export function skillDefsToAnthropicTools(defs: SkillFunctionDef[]): Array<{
   }))
 }
 
+/**
+ * 模型工具清单（唯一来源）：
+ * - 只取 active + exposeToModel=true + 主权威 model/provider 且有 toolName 的能力
+ * - 总量不超过 CAPABILITY_CAPACITY.maxExposedTools
+ * - 注册表未就绪时回退旧 coordinator 列表，保证启动瞬间不改变行为
+ */
 export function getActiveSkillToolDefs(): SkillFunctionDef[] {
-  return getExtensionsCoordinator()?.getAvailableTools() ?? []
+  const registry = getCapabilityRegistry()
+  if (!registry) return getExtensionsCoordinator()?.getAvailableTools() ?? []
+  return registry
+    .list()
+    .filter(
+      (view) =>
+        view.state.status === 'active' &&
+        view.descriptor.exposeToModel &&
+        (view.descriptor.invocation.primary === 'model' || view.descriptor.invocation.primary === 'provider') &&
+        typeof view.descriptor.invocation.toolName === 'string' &&
+        Boolean(view.descriptor.input)
+    )
+    .slice(0, CAPABILITY_CAPACITY.maxExposedTools)
+    .map((view) => ({
+      name: view.descriptor.invocation.toolName as string,
+      description: view.descriptor.description,
+      parameters: view.descriptor.input as unknown as SkillFunctionDef['parameters']
+    }))
 }
 
 export function isSkillToolName(name: string): boolean {

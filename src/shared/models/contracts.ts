@@ -55,6 +55,9 @@ export interface ModelTestResult {
   latencyMs?: number
   code?: ModelErrorCode
   message?: string
+  /** 模型测试时顺带探测的原生搜索能力 */
+  nativeSearch?: 'supported' | 'unsupported' | 'unknown'
+  nativeSearchMessage?: string
 }
 
 /** IPC 通道名集中定义，避免字符串散落。 */

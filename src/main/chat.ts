@@ -114,16 +114,30 @@ const extractFactsTool = {
 
 export type ToolsPayloadOptions = {
   settings: AppSettings
+  /** 本轮已由路由派发执行过的工具：从工具清单里移除，避免同一能力双触发 */
+  suppressedToolNames?: string[]
 }
 
 export function toolsPayload(opts?: ToolsPayloadOptions): unknown[] {
-  void opts
-  return [appendMemoryTool, readFileTool, extractFactsTool, ...skillDefsToOpenAiTools(getActiveSkillToolDefs())]
+  const suppressed = new Set(opts?.suppressedToolNames ?? [])
+  return [
+    appendMemoryTool,
+    readFileTool,
+    extractFactsTool,
+    ...skillDefsToOpenAiTools(getActiveSkillToolDefs().filter((def) => !suppressed.has(def.name)))
+  ]
 }
 
 export function toolNames(opts?: ToolsPayloadOptions): string[] {
-  void opts
-  return ['append_memory', 'read_file', 'extract_facts', ...getActiveSkillToolDefs().map(d => d.name)]
+  const suppressed = new Set(opts?.suppressedToolNames ?? [])
+  return [
+    'append_memory',
+    'read_file',
+    'extract_facts',
+    ...getActiveSkillToolDefs()
+      .filter((def) => !suppressed.has(def.name))
+      .map((d) => d.name)
+  ]
 }
 
 export async function streamChatCompletion(webContents:WebContents,body:Record<string,unknown>,dataRoot:string,externalSignal?:AbortSignal):Promise<void>{
@@ -192,7 +206,10 @@ async function streamChatCompletionCore(
   ).trim()
   const usePlanDocumentCard = !useKnowledgeCard && planDocumentTopic.length > 0
   const sendTools = shouldSendTools(settings)
-  const toolsOpts: ToolsPayloadOptions = { settings }
+  const suppressedToolNames = Array.isArray(body.suppressedToolNames)
+    ? body.suppressedToolNames.filter((name): name is string => typeof name === 'string')
+    : undefined
+  const toolsOpts: ToolsPayloadOptions = { settings, suppressedToolNames }
   const streamRound1ToUi = !useKnowledgeCard && !usePlanDocumentCard
   const reqBody: Record<string, unknown> = {
     model: chatSettings.model,

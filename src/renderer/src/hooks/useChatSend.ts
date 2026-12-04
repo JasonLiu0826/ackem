@@ -164,6 +164,7 @@ export function useChatSend() {
           useWaveChat: built.useWaveChat,
           wavePlan: built.wavePlan,
           waveContext: built.waveContext,
+          suppressedToolNames: built.suppressedToolNames,
           sessionId: settings!.activeSessionId || 'default',
         })
       } catch (e) {

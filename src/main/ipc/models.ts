@@ -20,6 +20,7 @@ import { AckemCodeKernelSync } from '../models/adapters/kernelSync'
 import { SettingsModelRepository } from '../models/adapters/settingsRepository'
 import { ModelRegistryService, ModelServiceError } from '../models/service'
 import { modelCredentialStore } from '../models/credentials'
+import { attachNativeSearchProbe } from '../models/testNativeSearch'
 
 let cachedService: ModelRegistryService | null = null
 
@@ -68,7 +69,12 @@ export function registerModelIpc(): void {
     run<ModelsSnapshot>(() => modelRegistryService().setDefault(scope, String(id ?? '')))
   )
 
-  ipcMain.handle(MODEL_IPC.test, (_event, input: ModelTestInput) =>
-    modelRegistryService().test(input ?? {})
-  )
+  ipcMain.handle(MODEL_IPC.test, async (_event, input: ModelTestInput) => {
+    const result = await modelRegistryService().test(input ?? {})
+    if (result.ok && result.data.ok) {
+      const data = await attachNativeSearchProbe(input ?? {}, result.data).catch(() => result.data)
+      return { ...result, data }
+    }
+    return result
+  })
 }

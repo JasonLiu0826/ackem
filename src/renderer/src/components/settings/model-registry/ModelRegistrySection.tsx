@@ -41,9 +41,17 @@ export function ModelRegistrySection(): JSX.Element {
     setTestingId(profile.id)
     const result = await registry.test({ id: profile.id })
     setTestingId(null)
+    const native =
+      result.nativeSearch === 'supported'
+        ? ' · 原生搜索：支持'
+        : result.nativeSearch === 'unsupported'
+          ? ' · 原生搜索：不支持'
+          : result.nativeSearch === 'unknown'
+            ? ' · 原生搜索：未探测'
+            : ''
     pushToast(
       result.ok
-        ? `${profile.label}：连接正常${result.latencyMs ? ` · ${result.latencyMs}ms` : ''}`
+        ? `${profile.label}：连接正常${result.latencyMs ? ` · ${result.latencyMs}ms` : ''}${native}`
         : `${profile.label}：${result.message ?? '连接失败'}`
     )
   }

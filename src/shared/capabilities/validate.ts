@@ -146,7 +146,10 @@ export function validateCapabilityDescriptor(value: unknown): CapabilityValidati
     if (value.invocation.allowRepeatPerTurn !== undefined && typeof value.invocation.allowRepeatPerTurn !== 'boolean') {
       push('invocation.allowRepeatPerTurn', 'allowRepeatPerTurn 必须是布尔值')
     }
-    if (primary === 'provider' && value.kind !== 'tool') push('invocation.primary', '只有 tool 类型能力可以使用 provider 权威')
+    if (value.invocation.toolName !== undefined && (typeof value.invocation.toolName !== 'string' || !/^[a-z][a-z0-9_]*$/.test(value.invocation.toolName))) {
+      push('invocation.toolName', 'toolName 必须匹配 [a-z][a-z0-9_]*')
+    }
+    if (value.invocation.primary === 'provider' && value.kind !== 'tool') push('invocation.primary', '只有 tool 类型能力可以使用 provider 权威')
   }
 
   if (typeof value.exposeToModel !== 'boolean') {
@@ -192,7 +195,10 @@ export function validateCapabilityDescriptor(value: unknown): CapabilityValidati
     invocation: {
       primary: (value.invocation as Record<string, unknown>).primary as CapabilityDescriptor['invocation']['primary'],
       fallback: (value.invocation as Record<string, unknown>).fallback as CapabilityDescriptor['invocation']['fallback'],
-      allowRepeatPerTurn: Boolean((value.invocation as Record<string, unknown>).allowRepeatPerTurn)
+      allowRepeatPerTurn: Boolean((value.invocation as Record<string, unknown>).allowRepeatPerTurn),
+      toolName: typeof (value.invocation as Record<string, unknown>).toolName === 'string'
+        ? ((value.invocation as Record<string, unknown>).toolName as string)
+        : undefined
     },
     runtime: isRecord(value.runtime) ? (value.runtime as unknown as CapabilityDescriptor['runtime']) : undefined,
     version: value.version as string,
