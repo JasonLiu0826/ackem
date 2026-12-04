@@ -71,6 +71,14 @@ const MODEL_TOOL_SKILL_IDS = new Set<string>([
   'ackem/light-schedule@0.0.1'
 ])
 
+/** P3 快速通道：旧技能显式命令，命中即跳过路由分类模型。 */
+const EXPLICIT_COMMANDS_BY_LEGACY_ID: Record<string, string[]> = {
+  'ackem/web-search@1.0.0': ['/search', '/搜索'],
+  'ackem/weather-sense@0.0.1': ['/weather', '/天气'],
+  'ackem/light-schedule@0.0.1': ['/schedule', '/日程'],
+  'ackem/plan-document@1.0.0': ['/plan', '/计划']
+}
+
 function domainFor(id: string, name: string): CapabilityDomain {
   const parsed = parseCapabilityId(id)
   const slug = parsed?.slug ?? id.replace(/^.*\//, '').replace(/@.*$/, '')
@@ -202,7 +210,12 @@ export function adaptLegacySkill(instance: SkillInstance): CapabilityView {
     source: sourceOf(id),
     activation: activationFor(status),
     triggers: {
-      explicit: manifest.dispatch?.slash ? [...manifest.dispatch.slash] : undefined,
+      explicit: [
+        ...new Set([
+          ...(manifest.dispatch?.slash ? [...manifest.dispatch.slash] : []),
+          ...(EXPLICIT_COMMANDS_BY_LEGACY_ID[manifest.id] ?? [])
+        ])
+      ],
       keywords: [...new Set([...(manifest.keywords ?? []), ...(manifest.dispatch?.keywords ?? [])])],
       modes
     },

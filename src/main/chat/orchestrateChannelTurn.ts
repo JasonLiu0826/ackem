@@ -12,7 +12,9 @@ import { stopPluginRuntime } from '../channel/pluginRuntime'
 import { pendingViewOf, resolveTurnShortcuts } from '../channel/resolveTurn'
 import { askMessageFor } from '../channel/askMessage'
 import { rememberChannelPlan } from '../channel/lastPlan'
-import { chatPlan } from '../channel/plans'
+import { chatPlan, pluginPlan } from '../channel/plans'
+import { matchExplicitCapability, extensionIdForFastPath } from '../capabilities/routing/fastPath'
+import { getCapabilityRegistry } from '../capabilities/runtime'
 import { resolveIntent } from '../extensions/dispatch/intentResolver'
 import { acceptDispatchExtension, rejectDispatchExtension } from '../extensions/dispatch/contextPipeline'
 import type { ClassifyClient } from '../channel/classifyIntent'
@@ -401,6 +403,16 @@ export async function orchestrateChannelTurn(args: {
     if(!skipRouteChannel&&!turnConfirm&&((args.imagePaths?.length??0)+(args.filePaths?.length??0)>0)){
       await runPlanAutonomously({channel:'work',intent:'work',tag:null,params:{},grounding:'用户附件由 AckemCode 内核读取，工作页留存执行与验收记录。'},resolved.resolvedMessage,'attachment')
       skipRouteChannel=true
+    }
+    // P3 快速通道：显式 /命令 / @能力 直接命中能力卡片，跳过路由分类模型（0 token）
+    if (!skipRouteChannel && !turnConfirm) {
+      const explicit = matchExplicitCapability(resolved.resolvedMessage, getCapabilityRegistry())
+      if (explicit) {
+        const plan = pluginPlan(extensionIdForFastPath(explicit.view), null)
+        plan.params = explicit.args
+        await runPlanAutonomously(plan, resolved.resolvedMessage, 'use')
+        skipRouteChannel = true
+      }
     }
     const tDispatch = Date.now()
     const [routed, prePartial] = await Promise.all([
