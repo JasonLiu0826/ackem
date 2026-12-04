@@ -4,6 +4,9 @@ import { adaptLegacyExtensions } from './adapters/legacy'
 import { BUILTIN_CAPABILITY_DESCRIPTORS } from './builtin'
 import { executeScheduleAction } from './builtin/schedule/handler'
 import { executeMemoryAction } from './builtin/memory/handler'
+import { executeSearchCapability } from './builtin/search/executor'
+import { getModelSearchProbeStore } from './builtin/search/probeStore'
+import { resolveActiveChatConnection } from '../models/connections'
 import { recallMemoryFacts, rememberMemoryFact } from './adapters/legacyMemory'
 import { CapabilityRegistry } from './registry'
 import { broadcastToRenderers } from '../rendererBroadcast'
@@ -106,6 +109,20 @@ export async function bootCapabilityRegistry(input: {
   if (input.legacySkillExecutor) {
     for (const view of registry.list()) {
       if (view.descriptor.kind !== 'tool' && view.descriptor.kind !== 'prompt' && view.descriptor.kind !== 'hook') continue
+      if (view.descriptor.id === 'builtin/search@1.0.0') {
+        invoker.registerExecutor(view.descriptor.id, async ({ request }) => {
+          const result = await executeSearchCapability({
+            dataRoot: input.dataRoot,
+            args: isRecord(request.input) ? request.input : {},
+            userMessage: request.userMessage,
+            getConnection: () => resolveActiveChatConnection().catch(() => null),
+            store: getModelSearchProbeStore(input.dataRoot)
+          })
+          if (!result.ok) throw new Error(result.error ?? '搜索失败')
+          return { output: result.output, data: result.data }
+        })
+        continue
+      }
       if (view.descriptor.id === 'builtin/schedule@1.0.0') {
         // 统一日程服务：与旧 light-schedule skill 共用同一份 storage
         invoker.registerExecutor(view.descriptor.id, async ({ request }) => {
