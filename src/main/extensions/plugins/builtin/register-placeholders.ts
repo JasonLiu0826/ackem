@@ -6,8 +6,6 @@ import { registerBuiltinThemeToggle } from './theme/theme-toggle/register'
 import { registerBuiltinTtsVoice } from './tool/tts-voice/register'
 // P-05 screenshot: deprecated 2026-06-06，代码保留作底层能力，不再注册
 // import { registerBuiltinScreenshot } from './tool/screenshot/register'
-import { registerBuiltinScreenEffects } from './skin/screen-effects/register'
-import { registerBuiltinLive2dDesktop } from './skin/live2d-desktop/register'
 import { registerBuiltinForegroundDetect } from './behavior/foreground-detect/register'
 
 /** 注册所有已实装的内置 Plugin */
@@ -16,8 +14,8 @@ export async function registerBuiltinPlugins(registry: PluginRegistry): Promise<
   await registerBuiltinTtsVoice(registry)
   // P-05 screenshot: deprecated 2026-06-06
   // await registerBuiltinScreenshot(registry)
-  await registerBuiltinScreenEffects(registry)
-  await registerBuiltinLive2dDesktop(registry)
+  // 屏幕特效：暂时下架，代码保留，未来可能重启
+  // Live2D 桌宠：暂时下架，代码保留，未来可能重启
   await registerBuiltinForegroundDetect(registry)
 }
 

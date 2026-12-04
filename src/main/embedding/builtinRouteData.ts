@@ -44,11 +44,6 @@ export const BUILTIN_ROUTE_TABLE: Record<string, string[]> = {
     '想找人说说话', '今天特别难过',
   ],
 
-  'ackem/markdown-table@1.0.0': [
-    '帮我做个表格', '整理成表格形式', '做个对比表',
-    '帮我列个清单', '做个对比', '列个表',
-  ],
-
   'ackem/light-schedule@0.0.1': [
     '提醒我下午3点开会', '明天9点叫我', '设个闹钟',
     '帮我记一下日程', '下午有个会别让我忘了',

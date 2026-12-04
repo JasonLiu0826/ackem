@@ -68,10 +68,6 @@ export const BUILTIN_ROUTE_TABLE: Record<string, string[]> = {
   ],
 
   // 表格
-  'ackem/markdown-table@1.0.0': [
-    '帮我做个表格', '整理成表格形式', '做个对比表',
-    '帮我列个清单', '做个对比', '列个表',
-  ],
 
   // 日程提醒
   'ackem/light-schedule@0.0.1': [

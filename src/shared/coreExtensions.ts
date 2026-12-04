@@ -5,7 +5,6 @@ export const CORE_PLUGIN_IDS = ['ackem/knowledge-presentation@1.0.0'] as const
 export const CORE_SKILL_IDS = [
   'ackem/web-search@1.0.0',
   'ackem/plan-document@1.0.0',
-  'ackem/markdown-table@1.0.0',
   'ackem/diary-auto@0.1.0',
   'ackem/weather-sense@0.0.1',
   'ackem/emergency-companion@1.0.0'

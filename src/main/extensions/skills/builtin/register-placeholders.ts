@@ -4,7 +4,6 @@
 import type { SkillRegistry } from '../registry'
 import { registerBuiltinWebSearch } from './tool/web-search/register'
 import { registerBuiltinPlanDocument } from './tool/plan-document/register'
-import { registerBuiltinMarkdownTable } from './tool/markdown-table/register'
 import { registerBuiltinEmergencyCompanion } from './keyword/emergency-companion/register'
 import { registerBuiltinSedentaryReminder } from './scheduled/sedentary-reminder/register'
 import { registerBuiltinDrinkWaterReminder } from './scheduled/drink-water-reminder/register'
@@ -28,7 +27,6 @@ import { registerBuiltinMediaCoWatch } from './system_event/media-co-watch/regis
 export async function registerBuiltinSkills(registry: SkillRegistry): Promise<void> {
   await registerBuiltinWebSearch(registry)
   await registerBuiltinPlanDocument(registry)
-  await registerBuiltinMarkdownTable(registry)
   await registerBuiltinEmergencyCompanion(registry)
   await registerBuiltinSedentaryReminder(registry)
   await registerBuiltinDrinkWaterReminder(registry)

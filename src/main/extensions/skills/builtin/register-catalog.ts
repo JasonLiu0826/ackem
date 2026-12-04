@@ -1,30 +1,14 @@
-// 注册规划中 Skill 占位 manifest（无 handler，status=planned）
-
+// 规划中 Skill 占位注册表
+// 当前无规划项；封存记录见 _design/能力封存清单-2026-12-04.md
 import type { SkillRegistry } from '../registry'
-import { normalizePlannedCatalogManifest } from '../../placeholderManifest'
-import { MANIFEST as petInteraction } from './system_event/pet-interaction/manifest'
-import { MANIFEST as sharedExperience } from './engine_event/shared-experience/manifest'
-import { MANIFEST as backupMigrate } from './manual/backup-migrate/manifest'
 
-const PLACEHOLDER_SKILL_MANIFESTS_RAW = [
-  petInteraction,
-  sharedExperience,
-  backupMigrate
-] as const
+const PLACEHOLDER_SKILL_MANIFESTS_RAW: ReadonlyArray<never> = []
 
-export const CATALOG_PLANNED_SKILL_MANIFESTS = PLACEHOLDER_SKILL_MANIFESTS_RAW.map((m) =>
-  normalizePlannedCatalogManifest(m)
-)
+export const CATALOG_PLANNED_SKILL_MANIFESTS = PLACEHOLDER_SKILL_MANIFESTS_RAW
+export const CATALOG_PLANNED_SKILL_IDS: readonly string[] = []
+export const PLACEHOLDER_SKILL_IDS: readonly string[] = []
 
-export const CATALOG_PLANNED_SKILL_IDS = CATALOG_PLANNED_SKILL_MANIFESTS.map((m) => m.id)
-
-/** 与 register-placeholders.PLACEHOLDER_SKILL_IDS 同源（FIX-031） */
-export const PLACEHOLDER_SKILL_IDS = CATALOG_PLANNED_SKILL_IDS
-
-/** 将 CATALOG 占位 Skill 登记为 planned（已实装 handler 的 id 会自动跳过） */
-export async function registerSkillCatalogPlaceholders(registry: SkillRegistry): Promise<void> {
-  for (const manifest of CATALOG_PLANNED_SKILL_MANIFESTS) {
-    await registry.registerPlaceholder(manifest)
-    registry.enforceCatalogPlanned(manifest.id, manifest)
-  }
+/** 规划项已封存，暂无需要注册的占位 Skill */
+export async function registerSkillCatalogPlaceholders(_registry: SkillRegistry): Promise<void> {
+  void _registry
 }

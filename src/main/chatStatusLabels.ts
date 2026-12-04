@@ -6,7 +6,6 @@ import { t } from './i18n'
 const SKILL_TOOL_KEYS: Record<string, string> = {
   web_search: 'chat.status.searching',
   generate_plan: 'chat.status.plan',
-  draw_markdown_table: 'chat.status.table',
   get_weather: 'chat.status.weather',
   get_local_weather: 'chat.status.weather',
 }
@@ -35,7 +34,7 @@ export const REPLY_SYNTHESIS_LABEL = 'chat.status.synthesis'
 /** 结构化交付（表格/列表）时的进行中或 follow-up 状态文案 */
 export function taskFrameFollowUpActivityLabel(taskFrame?: UserTaskFrame): string {
   if (taskFrame?.delivery === 'markdown_table') {
-    return skillToolActivityLabel('draw_markdown_table')
+    return t('chat.status.list')
   }
   if (taskFrame?.delivery === 'bullet_list') {
     return t('chat.status.list')

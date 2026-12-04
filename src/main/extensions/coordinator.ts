@@ -27,6 +27,7 @@ import { registerPluginCatalogPlaceholders } from './plugins/builtin/register-ca
 import { registerPluginCatalogDeprecated } from './plugins/builtin/register-deprecated-catalog'
 import { registerSkillCatalogPlaceholders } from './skills/builtin/register-catalog'
 import { ensureCoreExtensionsActive } from './ensureCoreExtensions'
+import { ARCHIVED_PLUGIN_IDS, ARCHIVED_SKILL_IDS } from '../../shared/archivedExtensions'
 import { buildRuntimeContext } from '../context/runtimeContext'
 import { getLastTriggeredAt, isRejectedInSession } from './dispatch/dispatchSession'
 import {
@@ -73,6 +74,13 @@ export class ExtensionsCoordinator {
   async boot(snapshot: EngineSnapshot): Promise<void> {
     this.plugins.loadRegistry()
     this.skills.loadRegistry()
+    // 清理历史注册表里残留的已封存/下架能力，避免旧条目重新出现在菜单
+    for (const id of ARCHIVED_SKILL_IDS) {
+      await this.skills.unregister(id).catch(() => {})
+    }
+    for (const id of ARCHIVED_PLUGIN_IDS) {
+      await this.plugins.forgetRegistryEntry(id).catch(() => {})
+    }
     await registerBuiltinKnowledgePresentation(this.plugins)
     await registerBuiltinDesktopCompanion(this.plugins)
     await registerBuiltinPlugins(this.plugins)
