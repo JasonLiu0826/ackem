@@ -40,7 +40,16 @@ export const SCHEDULE_CAPABILITY_DESCRIPTOR: CapabilityDescriptor = {
   risk: 'normal',
   exposeToModel: false,
   invocation: { primary: 'router', fallback: 'model', allowRepeatPerTurn: false },
-  runtime: { type: 'inprocess', engine: 'ackem', legacyId: 'ackem/light-schedule@0.0.1' },
+  runtime: {
+    type: 'inprocess',
+    engine: 'ackem',
+    legacyId: 'ackem/light-schedule@0.0.1',
+    legacyIds: [
+      'ackem/sedentary-reminder@0.0.1',
+      'ackem/drink-water-reminder@0.0.1',
+      'ackem/late-night-reminder@0.0.1'
+    ]
+  },
   version: '1.0.0',
   ui: { group: 'schedule' }
 }

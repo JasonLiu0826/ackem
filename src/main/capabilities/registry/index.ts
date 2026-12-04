@@ -78,7 +78,10 @@ export class CapabilityRegistry {
     for (const descriptor of builtinDescriptors) this.registerBuiltinEntry(descriptor)
     const claimedLegacyIds = new Set(
       builtinDescriptors
-        .map((descriptor) => descriptor.runtime?.legacyId)
+        .flatMap((descriptor) => [
+          descriptor.runtime?.legacyId,
+          ...(descriptor.runtime?.legacyIds ?? [])
+        ])
         .filter((id): id is string => typeof id === 'string' && id.length > 0)
     )
 

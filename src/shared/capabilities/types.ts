@@ -92,6 +92,8 @@ export interface CapabilityRuntime {
   engine?: 'ackem' | 'ackemcode'
   /** 过渡期：旧 Skill/Plugin manifest id（迁移完成后删除） */
   legacyId?: string
+  /** 过渡期：被这张卡片合并的其它旧能力 id（例如多个提醒技能） */
+  legacyIds?: string[]
 }
 
 export interface CapabilityLimits {
