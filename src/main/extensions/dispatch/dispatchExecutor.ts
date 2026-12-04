@@ -5,6 +5,7 @@ import type { SkillResult } from '../skills/types'
 import { recordDispatchTrigger } from './dispatchSession'
 import { publishExtensionTriggeredById } from '../../extensionTriggerBus'
 import { notifyExtensionInvoke } from '../extensionInvokeToast'
+import { getCapabilityInvoker, getCapabilityRegistry } from '../../capabilities/runtime'
 
 function resolveSkillContextInjection(result: SkillResult): string | undefined {
   const fromEvent = result.events.find(
@@ -51,6 +52,39 @@ export async function executeDispatchedExtension(
   }
 
   recordDispatchTrigger(sessionId, extensionId)
+
+  // 统一能力层：能解析到能力卡片时走 Invoker（与 tool_call 共用权限/超时/审计）
+  const capabilityRegistry = getCapabilityRegistry()
+  const capabilityInvoker = getCapabilityInvoker()
+  if (capabilityRegistry && capabilityInvoker) {
+    const view = capabilityRegistry
+      .list()
+      .find(
+        (item) =>
+          item.state.status === 'active' &&
+          (item.descriptor.kind === 'tool' || item.descriptor.kind === 'prompt') &&
+          item.descriptor.runtime?.legacyId === extensionId
+      )
+    if (view) {
+      const result = await capabilityInvoker.invoke({
+        capabilityId: view.descriptor.id,
+        input: args ?? {},
+        trigger: { type: 'event', detail: 'dispatch:auto_invoke' },
+        turnId: `dispatch:${sessionId}:${extensionId}:${Date.now()}`,
+        sessionId,
+        userMessage
+      })
+      if (!result.ok) {
+        return { events: [], ok: false, errorCode: result.errorCode ?? 'capability_failed' }
+      }
+      notifyExtensionInvoke(extensionId, view.descriptor.name)
+      return {
+        events: [],
+        ok: true,
+        contextInjection: result.output?.trim() || undefined
+      }
+    }
+  }
 
   const skillHandler = coordinator.getSkillHandler(extensionId)
   if (skillHandler) {
