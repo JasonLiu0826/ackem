@@ -251,6 +251,7 @@ export type SettingsSectionId =
   | 'settings-mobile-qq'
   | 'settings-mobile-telegram'
   | 'settings-models'
+  | 'settings-capabilities'
   | 'settings-work'
   | 'settings-openforu'
   | 'settings-voice'
@@ -293,6 +294,7 @@ export const SETTINGS_NAV_GROUPS: NavGroup[] = [
   {
     labelKey: 'settings.nav.ability',
     items: [
+      { id: 'settings-capabilities', labelKey: '能力' },
       { id: 'settings-models', labelKey: 'settings.modelAndApi' },
       { id: 'settings-work', labelKey: 'settings.workExecution' },
       { id: 'settings-openforu', labelKey: 'settings.openforuPlan', experimental: true },

@@ -12,6 +12,7 @@ import { QzoneSection } from './QzoneSection'
 import { VoiceSettings } from './VoiceSettings'
 import { WorkExecutionSettings } from './WorkExecutionSettings'
 import { ModelRegistrySection } from './settings/model-registry'
+import { CapabilitySettingsSection } from './settings/capabilities/CapabilitySettingsSection'
 
 import { useAppStore } from '../store/appStore'
 import { updateTheme, useTheme } from '../lib/theme'
@@ -519,6 +520,16 @@ export function SettingsPage(): JSX.Element {
         {activeId === 'settings-mobile-weixin' && <WeixinConnectSection />}
         {activeId === 'settings-mobile-qq' && <MobileComingSoonSection platform="qq" />}
         {activeId === 'settings-mobile-telegram' && <MobileComingSoonSection platform="telegram" />}
+
+        {activeId === 'settings-capabilities' && (
+          <SettingsGroup
+            id="settings-capabilities"
+            title="能力"
+            description="统一查看与管理已登记能力；创建与升级由 AckemCode 工作页负责。"
+          >
+            <CapabilitySettingsSection />
+          </SettingsGroup>
+        )}
 
         {activeId === 'settings-models' && <SettingsGroup
           id="settings-models"
