@@ -27,10 +27,16 @@ export const SCHEDULE_CAPABILITY_DESCRIPTOR: CapabilityDescriptor = {
   input: {
     type: 'object',
     properties: {
-      action: { type: 'string', enum: ['add', 'list', 'remove'], description: '操作类型' },
+      action: {
+        type: 'string',
+        enum: ['add', 'list', 'remove', 'reminders', 'set-reminder'],
+        description: '操作类型'
+      },
       content: { type: 'string', description: '日程内容' },
       date: { type: 'string', description: '日期（支持今天/明天）' },
-      time: { type: 'string', description: '时间 HH:mm' }
+      time: { type: 'string', description: '时间 HH:mm' },
+      reminderId: { type: 'string', description: '提醒 id（如 ackem/sedentary-reminder@0.0.1）' },
+      enabled: { type: 'boolean', description: '开启/关闭提醒' }
     },
     required: ['action']
   },

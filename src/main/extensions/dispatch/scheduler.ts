@@ -21,6 +21,7 @@ import { getForegroundSnapshot } from '../../context/foregroundState'
 import { isAttentionBudgetExceeded, loadAttentionBudget } from '../policy/attentionBudget'
 import { decideToolAction } from '../policy/toolDecider'
 import type { UserHabit } from '../policy/types'
+import { isReminderEnabled } from '../../capabilities/builtin/schedule/reminders'
 
 const log = createLogger('dispatch-scheduler')
 
@@ -113,6 +114,7 @@ export async function tickAutonomousDispatch(opts: DispatchSchedulerOptions): Pr
   const catalog = opts.coordinator
     .getDispatchCatalog(GLOBAL_SESSION)
     .filter((e) => e.dispatch.mode === 'autonomous' && e.status === 'active')
+    .filter((e) => isReminderEnabled(dataRoot, e.id))
 
   for (const entry of catalog) {
     if (gateResult.proactiveLevel === 'silent' && !isMaintenanceAutonomous(entry.id)) {
