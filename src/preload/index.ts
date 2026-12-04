@@ -1068,6 +1068,27 @@ contextBridge.exposeInMainWorld('ackem', {
   qzoneHistory: (limit?: number) => ipcRenderer.invoke('qzone:history', limit),
   qzoneDelete: (id: number) => ipcRenderer.invoke('qzone:delete', id),
   qzoneInteractNow: () => ipcRenderer.invoke('qzone:interactNow'),
+
+  capabilities: {
+    list: (): Promise<import('../shared/capabilities').CapabilityView[]> =>
+      ipcRenderer.invoke('capabilities:list'),
+    get: (id: string): Promise<import('../shared/capabilities').CapabilityView | null> =>
+      ipcRenderer.invoke('capabilities:get', id),
+    errors: (): Promise<Array<{ path: string; issues: string[] }>> =>
+      ipcRenderer.invoke('capabilities:errors'),
+    counts: (): Promise<{ domains: Record<string, number>; exposedTools: number }> =>
+      ipcRenderer.invoke('capabilities:counts'),
+    setStatus: (
+      id: string,
+      status: 'active' | 'suspended' | 'disabled'
+    ): Promise<{ ok: boolean; view?: import('../shared/capabilities').CapabilityView; error?: string }> =>
+      ipcRenderer.invoke('capabilities:set-status', { id, status }),
+    rollback: (
+      id: string,
+      version: string
+    ): Promise<{ ok: boolean; view?: import('../shared/capabilities').CapabilityView; error?: string }> =>
+      ipcRenderer.invoke('capabilities:rollback', { id, version })
+  },
   onQzoneStatusChanged: (fn: (status: unknown) => void) => {
     ipcRenderer.removeAllListeners('qzone:status-changed')
     ipcRenderer.on('qzone:status-changed', (_e, payload) => fn(payload))

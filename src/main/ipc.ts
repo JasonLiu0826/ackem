@@ -32,6 +32,8 @@ import { registerWebSearchIpc } from './ipc/webSearch'
 import { registerWorkbenchIpc } from './ipc/workbench'
 import { registerTaskIpc } from './ipc/tasks'
 import { registerModelIpc } from './ipc/models'
+import { registerCapabilityIpc } from './ipc/capabilities'
+import { bootCapabilityRegistry } from './capabilities/runtime'
 
 import { registerSurfaceIpc } from './extensionSurfaceHost'
 import { ensureVoiceIpc } from './extensions/plugins/builtin/tool/tts-voice/bootstrap'
@@ -82,6 +84,13 @@ export function registerIpc(): void {
       const state = mergeEngineState(root, settings)
       const snap = buildEngineSnapshot(state, settings)
       await extCoordinator.boot(snap)
+      await bootCapabilityRegistry({
+        dataRoot: root,
+        skills: extCoordinator.skills.listAll(),
+        plugins: extCoordinator.plugins.listInstalled()
+      }).catch((error) => {
+        log.error('capability registry boot failed', error)
+      })
       minecraftProvider.ensureWsServer(19532)
       startRouteReportScheduler(root)
       startDispatchScheduler({
@@ -108,6 +117,7 @@ export function registerIpc(): void {
   registerOpenForUIpc()
   registerDataIpc()
   registerModelIpc()
+  registerCapabilityIpc()
   registerUpdateIpc()
   registerChatIpc()
   registerMemoryIpc()

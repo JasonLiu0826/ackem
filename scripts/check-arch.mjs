@@ -115,6 +115,36 @@ for (const file of files) {
   }
 }
 
+// 能力层边界（P0）：
+// - capabilities/builtin/** 不得 import chat / workbench / memory / extensions / db 的实现
+// - registry / invoker 等平台文件不得 import 具体 builtin 能力
+{
+  const CAPABILITIES = resolve(MAIN, 'capabilities')
+  const BUILTIN = resolve(CAPABILITIES, 'builtin')
+  const FORBIDDEN_FROM_BUILTIN = [
+    resolve(MAIN, 'chat'),
+    resolve(MAIN, 'workbench'),
+    resolve(MAIN, 'memory'),
+    resolve(MAIN, 'extensions'),
+    resolve(MAIN, 'db')
+  ]
+  for (const file of files) {
+    if (!isInside(file, CAPABILITIES)) continue
+    const text = readFileSync(file, 'utf8')
+    const inBuiltin = isInside(file, BUILTIN)
+    for (const match of text.matchAll(IMPORT_RE)) {
+      const target = resolveSpecifier(file, match[1])
+      if (!target) continue
+      if (inBuiltin && FORBIDDEN_FROM_BUILTIN.some((dir) => isInside(target, dir))) {
+        violations.push(`${rel(file)}: 能力实现不得直接依赖 ${rel(target)}（只能走 ports）`)
+      }
+      if (!inBuiltin && isInside(target, BUILTIN)) {
+        violations.push(`${rel(file)}: 能力平台不得直接 import 具体能力 ${rel(target)}（按 id 解析）`)
+      }
+    }
+  }
+}
+
 if (violations.length > 0) {
   console.error('架构边界检查未通过：')
   for (const violation of violations) console.error('  - ' + violation)
