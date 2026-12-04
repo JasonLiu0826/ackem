@@ -271,7 +271,7 @@ export function adaptLegacyPlugin(instance: PluginInstance): CapabilityView {
     risk: 'normal',
     exposeToModel: false,
     invocation: { primary: 'router', allowRepeatPerTurn: false },
-    runtime: { type: 'inprocess', engine: 'ackem' },
+    runtime: { type: 'inprocess', engine: 'ackem', legacyId: manifest.id },
     version,
     authoring: { by: 'builtin', createdAt: instance.installedAt },
     ui: { group: domainFor(id, manifest.name) }

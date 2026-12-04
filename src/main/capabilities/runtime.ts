@@ -66,10 +66,15 @@ export type LegacySkillExecutor = (
   input: LegacySkillExecutionInput
 ) => Promise<LegacySkillExecutionOutput>
 
+export type LegacyPluginHookExecutor = (input: {
+  extensionId: string
+  userMessage: string
+}) => Promise<LegacySkillExecutionOutput>
+
 /**
  * 启动统一能力注册表 + Invoker：
  * - 读磁盘卡片 + 旧 Skill/Plugin 适配视图
- * - 为 tool/prompt 能力注册过渡执行器（调用旧 SkillRegistry；P5 迁移完成后删除）
+ * - 为 tool/prompt/hook 能力注册过渡执行器（调用旧注册表；P5 迁移完成后删除）
  * - 所有执行走 Invoker，审计写入 data/capabilities/audit.jsonl
  */
 export async function bootCapabilityRegistry(input: {
@@ -77,6 +82,7 @@ export async function bootCapabilityRegistry(input: {
   skills: SkillInstance[]
   plugins: PluginInstance[]
   legacySkillExecutor?: LegacySkillExecutor
+  legacyPluginHookExecutor?: LegacyPluginHookExecutor
 }): Promise<{ registry: CapabilityRegistry; invoker: CapabilityInvoker }> {
   const registry = new CapabilityRegistry(input.dataRoot)
   const legacyViews = adaptLegacyExtensions(input.skills, input.plugins)
@@ -99,7 +105,7 @@ export async function bootCapabilityRegistry(input: {
 
   if (input.legacySkillExecutor) {
     for (const view of registry.list()) {
-      if (view.descriptor.kind !== 'tool' && view.descriptor.kind !== 'prompt') continue
+      if (view.descriptor.kind !== 'tool' && view.descriptor.kind !== 'prompt' && view.descriptor.kind !== 'hook') continue
       if (view.descriptor.id === 'builtin/schedule@1.0.0') {
         // 统一日程服务：与旧 light-schedule skill 共用同一份 storage
         invoker.registerExecutor(view.descriptor.id, async ({ request }) => {
@@ -123,6 +129,18 @@ export async function bootCapabilityRegistry(input: {
             isRecord(request.input) ? request.input : {}
           )
           if (!result.ok) throw new Error(result.error ?? '记忆操作失败')
+          return { output: result.output, data: result.data }
+        })
+        continue
+      }
+      if (view.descriptor.kind === 'hook') {
+        if (!input.legacyPluginHookExecutor) continue
+        invoker.registerExecutor(view.descriptor.id, async ({ request }) => {
+          const result = await input.legacyPluginHookExecutor!({
+            extensionId: view.descriptor.runtime?.legacyId ?? view.descriptor.id,
+            userMessage: request.userMessage ?? ''
+          })
+          if (!result.ok) throw new Error(result.error ?? '插件执行失败')
           return { output: result.output, data: result.data }
         })
         continue

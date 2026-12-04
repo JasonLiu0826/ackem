@@ -62,7 +62,7 @@ export async function executeDispatchedExtension(
       .find(
         (item) =>
           item.state.status === 'active' &&
-          (item.descriptor.kind === 'tool' || item.descriptor.kind === 'prompt') &&
+          (item.descriptor.kind === 'tool' || item.descriptor.kind === 'prompt' || item.descriptor.kind === 'hook') &&
           item.descriptor.runtime?.legacyId === extensionId
       )
     if (view) {

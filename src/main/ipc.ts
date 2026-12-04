@@ -105,6 +105,16 @@ export function registerIpc(): void {
             error: result.error,
             durationMs: result.durationMs
           }
+        },
+        legacyPluginHookExecutor: async (input) => {
+          const hooks = extCoordinator.plugins.get(input.extensionId)?.hooks
+          const snapshot = extCoordinator.getLastSnapshot()
+          if (!hooks?.beforeUserMessage || !snapshot) {
+            return { ok: false, error: '插件 hook 不可用', durationMs: 0 }
+          }
+          const hook = await hooks.beforeUserMessage(input.userMessage, snapshot)
+          const output = (hook.contextInjections ?? []).filter(Boolean).join('\n\n')
+          return { ok: true, output, durationMs: 0 }
         }
       }).catch((error) => {
         log.error('capability registry boot failed', error)
