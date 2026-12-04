@@ -28,7 +28,7 @@ const STATUS_LABELS: Record<string, string> = {
  * 只负责展示与启停/回滚，不提供“新建能力”（创写属于 Work）。
  */
 export function CapabilitySettingsSection(): JSX.Element {
-  const { views, counts, loading, error, refresh, setStatus, rollback } = useCapabilities()
+  const { views, counts, scanErrors, loading, error, refresh, setStatus, rollback } = useCapabilities()
 
   if (loading && views.length === 0) {
     return <div className="settings-callout">正在读取能力…</div>
@@ -47,6 +47,20 @@ export function CapabilitySettingsSection(): JSX.Element {
       </header>
 
       {error ? <div className="settings-callout-warn">{error}</div> : null}
+
+      {scanErrors.length > 0 ? (
+        <details className="settings-details">
+          <summary>{scanErrors.length} 个能力卡片未通过校验</summary>
+          <ul>
+            {scanErrors.map((item) => (
+              <li key={item.path}>
+                <code>{item.path}</code>
+                <span>：{item.issues.join('；')}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
 
       <div className="capability-counts">
         {Object.entries(counts.domains)

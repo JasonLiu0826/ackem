@@ -14,15 +14,18 @@ export function useCapabilities() {
   const [counts, setCounts] = useState<CapabilityCounts>({ domains: {}, exposedTools: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [scanErrors, setScanErrors] = useState<Array<{ path: string; issues: string[] }>>([])
 
   const refresh = useCallback(async () => {
     try {
-      const [list, nextCounts] = await Promise.all([
+      const [list, nextCounts, nextScanErrors] = await Promise.all([
         window.ackem.capabilities.list(),
-        window.ackem.capabilities.counts()
+        window.ackem.capabilities.counts(),
+        window.ackem.capabilities.errors()
       ])
       setViews(list)
       setCounts(nextCounts)
+      setScanErrors(nextScanErrors)
       setError(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -66,5 +69,5 @@ export function useCapabilities() {
     [refresh]
   )
 
-  return { views, counts, loading, error, refresh, setStatus, rollback }
+  return { views, counts, scanErrors, loading, error, refresh, setStatus, rollback }
 }
