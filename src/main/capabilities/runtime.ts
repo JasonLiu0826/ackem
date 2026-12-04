@@ -29,6 +29,23 @@ export function setCapabilityInvoker(invoker: CapabilityInvoker | null): void {
   currentInvoker = invoker
 }
 
+/**
+ * 后台调度/旧执行路径的能力开关检查：
+ * 若某旧能力被统一卡片覆盖（legacyId/legacyIds），以卡片状态为准；
+ * 未被覆盖的能力默认允许（保持旧行为）。
+ */
+export function isCapabilityExecutionAllowed(extensionId: string): boolean {
+  const registry = currentRegistry
+  if (!registry) return true
+  for (const view of registry.list()) {
+    const runtime = view.descriptor.runtime
+    if (runtime?.legacyId === extensionId || runtime?.legacyIds?.includes(extensionId)) {
+      return view.state.status === 'active'
+    }
+  }
+  return true
+}
+
 export interface LegacySkillExecutionInput {
   skillId: string
   toolName?: string
