@@ -412,7 +412,7 @@ async function streamChatCompletionCore(
     if (sorted.length === 0) assistantAcc = round1Text
     else {
       const batch = await executeOpenAiToolBatch({
-        sorted, settings, dataRoot, webContents, sessionId: chatSessionId,
+        sorted, settings, dataRoot, webContents, sessionId: chatSessionId, turnId: turnIdLoop,
         allMsgs: allMsgsEarly, userMsg, userTaskFrame, actionCtx
       })
       allToolResults.push(...batch.toolResults)

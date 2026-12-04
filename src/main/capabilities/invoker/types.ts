@@ -24,6 +24,8 @@ export interface CapabilityInvokeRequest {
   turnId: string
   sessionId: string
   signal?: AbortSignal
+  /** 聊天工具调用时附带的用户消息，供 prompt/tool 能力理解上下文 */
+  userMessage?: string
 }
 
 export interface CapabilityInvokeResult {

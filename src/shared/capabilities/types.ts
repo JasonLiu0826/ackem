@@ -90,6 +90,8 @@ export interface CapabilityRuntime {
   type: 'inprocess' | 'sandbox'
   entry?: string
   engine?: 'ackem' | 'ackemcode'
+  /** 过渡期：旧 Skill/Plugin manifest id（迁移完成后删除） */
+  legacyId?: string
 }
 
 export interface CapabilityLimits {

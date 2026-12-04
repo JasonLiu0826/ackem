@@ -1,6 +1,7 @@
 import { appendChatFiles } from '../chat/attachments'
 import { loadChatImages, imageParts } from '../chat/images'
 import { attachImagesToLastUser } from '../../shared/chatImages'
+import { getCapabilityInvoker } from '../capabilities/runtime'
 import { cancelSearchSetup } from '../ackemcode/webSearch'
 import { peekChannelPlan } from '../channel/lastPlan'
 import { createReplyTransport } from '../chat/replyTransport'
@@ -1023,13 +1024,19 @@ export function registerChatIpc(): void {
       try {
         const turnId = typeof payload.turnId === 'string' ? payload.turnId : randomUUID()
         payload.turnId = turnId
+        const invoker = getCapabilityInvoker()
+        invoker?.beginTurn(turnId)
         const policy = peekChannelPlan(sessionId, turnId)?.policy ?? { origin: 'answer' as const, style: 'assistant' as const, status: 'not_executed' as const }
         const transport = createReplyTransport((channel, ...args) => { if (!wc.isDestroyed()) wc.send(channel, ...args) }, { sessionId, turnId, replyId: `reply-${turnId}` }, policy)
         const guarded = new Proxy(wc, { get(target, key) { if (key === 'send') return transport.send; const value = Reflect.get(target, key); return typeof value === 'function' ? value.bind(target) : value } })
         const cancel = () => transport.cancel()
         controller.signal.addEventListener('abort', cancel, { once: true })
         try { await streamChatCompletion(guarded, payload, root, controller.signal) }
-        finally { controller.signal.removeEventListener('abort', cancel); if (controller.signal.aborted) transport.cancel(); else transport.finish() }
+        finally {
+          controller.signal.removeEventListener('abort', cancel)
+          if (controller.signal.aborted) transport.cancel(); else transport.finish()
+          getCapabilityInvoker()?.finishTurn(turnId)
+        }
       } finally {
         if (activeChatControllers.get(wc.id) === controller) activeChatControllers.delete(wc.id)
         markChatStreamEnd(sessionId)

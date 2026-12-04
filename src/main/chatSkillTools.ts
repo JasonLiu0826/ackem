@@ -4,7 +4,7 @@ import { createLogger } from './logger'
 import { notifyExtensionInvoke } from './extensions/extensionInvokeToast'
 import { getExtensionsCoordinator } from './extensions/runtime'
 import { CAPABILITY_CAPACITY } from '../shared/capabilities'
-import { getCapabilityRegistry } from './capabilities/runtime'
+import { getCapabilityInvoker, getCapabilityRegistry } from './capabilities/runtime'
 import type { SkillFunctionDef } from './extensions/skills/types'
 import type { SkillResult } from './extensions/skills/types'
 
@@ -67,9 +67,54 @@ export function isSkillToolName(name: string): boolean {
 export async function executeSkillToolCallDetailed(
   toolName: string,
   args: Record<string, unknown>,
-  userMessage?: string
+  userMessage?: string,
+  context?: { turnId?: string; sessionId?: string }
 ): Promise<SkillResult | null> {
   const coordinator = getExtensionsCoordinator()
+  const registry = getCapabilityRegistry()
+  const invoker = getCapabilityInvoker()
+
+  // 唯一执行入口：能解析到能力卡片时走 Invoker（权限/超时/去重/审计统一在这里）
+  if (coordinator && registry && invoker && context?.turnId) {
+    const view = registry
+      .list()
+      .find(
+        (item) =>
+          item.state.status === 'active' && item.descriptor.invocation.toolName === toolName
+      )
+    if (view) {
+      invoker.beginTurn(context.turnId)
+      const result = await invoker.invoke({
+        capabilityId: view.descriptor.id,
+        input: args,
+        trigger: { type: 'tool_call', detail: toolName },
+        turnId: context.turnId,
+        sessionId: context.sessionId ?? 'default',
+        userMessage
+      })
+      if (result.ok) {
+        notifyExtensionInvoke(view.descriptor.id, view.descriptor.name)
+        return {
+          ok: true,
+          output: result.output ?? '',
+          data: result.data,
+          injectToContext: true,
+          events: [],
+          durationMs: result.durationMs
+        }
+      }
+      return {
+        ok: false,
+        output: '',
+        error: result.errorMessage ?? result.errorCode ?? '能力执行失败',
+        injectToContext: false,
+        events: [],
+        durationMs: result.durationMs
+      }
+    }
+  }
+
+  // 过渡回退：注册表尚未就绪或能力未登记时走旧路径
   if (!coordinator) return null
 
   const handler = coordinator.skills.findByFunctionName(toolName)
@@ -104,9 +149,10 @@ export async function executeSkillToolCallDetailed(
 export async function executeSkillToolCall(
   toolName: string,
   args: Record<string, unknown>,
-  userMessage?: string
+  userMessage?: string,
+  context?: { turnId?: string; sessionId?: string }
 ): Promise<string | null> {
-  const result = await executeSkillToolCallDetailed(toolName, args, userMessage)
+  const result = await executeSkillToolCallDetailed(toolName, args, userMessage, context)
   if (!result) return null
   if (!result.ok) {
     return result.error ? `搜索失败：${result.error}` : `Skill「${toolName}」执行失败`

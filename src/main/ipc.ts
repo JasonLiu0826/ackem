@@ -87,7 +87,25 @@ export function registerIpc(): void {
       await bootCapabilityRegistry({
         dataRoot: root,
         skills: extCoordinator.skills.listAll(),
-        plugins: extCoordinator.plugins.listInstalled()
+        plugins: extCoordinator.plugins.listInstalled(),
+        legacySkillExecutor: async (input) => {
+          const invocation = extCoordinator.skills.createInvocation(
+            input.skillId,
+            input.trigger,
+            input.toolName ?? 'capability',
+            input.args,
+            input.userMessage
+          )
+          if (!invocation) return { ok: false, error: '能力调用创建失败', durationMs: 0 }
+          const result = await extCoordinator.skills.execute(invocation)
+          return {
+            ok: result.ok,
+            output: result.output,
+            data: result.data,
+            error: result.error,
+            durationMs: result.durationMs
+          }
+        }
       }).catch((error) => {
         log.error('capability registry boot failed', error)
       })

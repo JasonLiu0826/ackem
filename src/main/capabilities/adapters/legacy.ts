@@ -216,6 +216,7 @@ export function adaptLegacySkill(instance: SkillInstance): CapabilityView {
     invocation: manifest.functionDef
       ? { primary: 'model', fallback: 'router', allowRepeatPerTurn: false, toolName: manifest.functionDef.name }
       : { primary: 'router', allowRepeatPerTurn: false },
+    runtime: { type: 'inprocess', engine: 'ackem', legacyId: manifest.id },
     version,
     authoring: { by: 'builtin', createdAt: instance.installedAt },
     ui: { group: domainFor(id, manifest.name) }

@@ -31,6 +31,8 @@ export async function executeOpenAiToolBatch(args: {
   dataRoot: string
   webContents: WebContents
   sessionId: string
+  /** 当前轮次 id：用于 Invoker 单轮去重与审计 */
+  turnId?: string
   allMsgs: Array<{ role: string; content: unknown }>
   userMsg: string
   userTaskFrame?: UserTaskFrame
@@ -159,7 +161,10 @@ export async function executeOpenAiToolBatch(args: {
           writes.push(presented.memoryWrite)
         } else {
           args.webContents.send('chat:status', skillToolActivityLabel(tc.name))
-          const content = await executeSkillToolCall(tc.name, parsed, args.userMsg)
+          const content = await executeSkillToolCall(tc.name, parsed, args.userMsg, {
+            turnId: args.turnId,
+            sessionId: args.sessionId
+          })
           toolResults.push({
             name: tc.name,
             content: content ?? `Skill「${tc.name}」无返回`

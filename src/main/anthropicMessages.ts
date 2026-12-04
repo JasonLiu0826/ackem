@@ -560,7 +560,10 @@ export async function streamAnthropicMessages(
             writes.push(presented.memoryWrite)
           } else {
             webContents.send('chat:status', skillToolActivityLabel(st.name))
-            const content = await executeSkillToolCall(st.name, args, userMsg)
+            const content = await executeSkillToolCall(st.name, args, userMsg, {
+              turnId: typeof body.turnId === 'string' ? body.turnId : undefined,
+              sessionId: typeof body.sessionId === 'string' ? body.sessionId : 'default'
+            })
             toolResults.push({
               name: st.name,
               id: String(idx),

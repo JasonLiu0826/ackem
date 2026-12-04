@@ -2,29 +2,91 @@ import type { SkillInstance } from '../extensions/skills/types'
 import type { PluginInstance } from '../extensions/plugins/types'
 import { adaptLegacyExtensions } from './adapters/legacy'
 import { CapabilityRegistry } from './registry'
+import { CapabilityInvoker } from './invoker'
+import { appendCapabilityAudit } from './audit'
 
-let current: CapabilityRegistry | null = null
+let currentRegistry: CapabilityRegistry | null = null
+let currentInvoker: CapabilityInvoker | null = null
 
 export function getCapabilityRegistry(): CapabilityRegistry | null {
-  return current
+  return currentRegistry
 }
 
 export function setCapabilityRegistry(registry: CapabilityRegistry | null): void {
-  current = registry
+  currentRegistry = registry
 }
 
+export function getCapabilityInvoker(): CapabilityInvoker | null {
+  return currentInvoker
+}
+
+export function setCapabilityInvoker(invoker: CapabilityInvoker | null): void {
+  currentInvoker = invoker
+}
+
+export interface LegacySkillExecutionInput {
+  skillId: string
+  toolName?: string
+  args: Record<string, unknown>
+  trigger: 'llm_function_call' | 'keyword'
+  userMessage?: string
+}
+
+export interface LegacySkillExecutionOutput {
+  ok: boolean
+  output?: string
+  data?: unknown
+  error?: string
+  durationMs: number
+}
+
+export type LegacySkillExecutor = (
+  input: LegacySkillExecutionInput
+) => Promise<LegacySkillExecutionOutput>
+
 /**
- * 启动统一能力注册表：先读磁盘卡片，再注入旧 Skill/Plugin 适配视图。
- * 失败不阻塞应用启动，错误列表可通过 IPC 查看。
+ * 启动统一能力注册表 + Invoker：
+ * - 读磁盘卡片 + 旧 Skill/Plugin 适配视图
+ * - 为 tool/prompt 能力注册过渡执行器（调用旧 SkillRegistry；P5 迁移完成后删除）
+ * - 所有执行走 Invoker，审计写入 data/capabilities/audit.jsonl
  */
 export async function bootCapabilityRegistry(input: {
   dataRoot: string
   skills: SkillInstance[]
   plugins: PluginInstance[]
-}): Promise<CapabilityRegistry> {
+  legacySkillExecutor?: LegacySkillExecutor
+}): Promise<{ registry: CapabilityRegistry; invoker: CapabilityInvoker }> {
   const registry = new CapabilityRegistry(input.dataRoot)
   const legacyViews = adaptLegacyExtensions(input.skills, input.plugins)
   await registry.boot(legacyViews)
   setCapabilityRegistry(registry)
-  return registry
+
+  const invoker = new CapabilityInvoker({
+    registry,
+    onAudit: (event) => appendCapabilityAudit(input.dataRoot, event)
+  })
+  setCapabilityInvoker(invoker)
+
+  if (input.legacySkillExecutor) {
+    for (const view of registry.list()) {
+      if (view.descriptor.kind !== 'tool' && view.descriptor.kind !== 'prompt') continue
+      invoker.registerExecutor(view.descriptor.id, async ({ view: capability, request }) => {
+        const result = await input.legacySkillExecutor!({
+          skillId: capability.descriptor.runtime?.legacyId ?? capability.descriptor.id,
+          toolName: capability.descriptor.invocation.toolName,
+          args: isRecord(request.input) ? request.input : {},
+          trigger: request.trigger.type === 'tool_call' ? 'llm_function_call' : 'keyword',
+          userMessage: request.userMessage
+        })
+        if (!result.ok) throw new Error(result.error ?? '能力执行失败')
+        return { output: result.output, data: result.data }
+      })
+    }
+  }
+
+  return { registry, invoker }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
