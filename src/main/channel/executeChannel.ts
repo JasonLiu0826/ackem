@@ -323,8 +323,9 @@ async function performPlugin(
       sessionId: input.chatSessionId,
       trigger: { type: 'explicit', detail: 'timer_start' },
       input: plan.params ?? {},
-      executor: async () => {
-        const runtime = startPluginRuntime({ extensionId, tag: plan.tag, params: plan.params })
+      executor: async ({ request }) => {
+        const approvedParams = request.input && typeof request.input === 'object' && !Array.isArray(request.input) ? (request.input as Record<string, unknown>) : {}
+        const runtime = startPluginRuntime({ extensionId, tag: plan.tag, params: approvedParams })
         if (runtime.receipt.kind !== 'timer_start') return { output: runtime.note }
         if (!runtime.ok) throw new Error(runtime.note ?? 'timer start failed')
         return { output: runtime.note, data: { runtime } }

@@ -88,19 +88,24 @@ export async function executeScheduledLegacySkill(
   const lookup = registry.lookup(invocation.skillId)
   if (lookup.kind === 'found') {
     if (!invoker) return { ok: false, error: 'capability_invoker_not_ready' }
-    const result = await invoker.invokeLegacy({
-      extensionId: invocation.skillId,
-      turnId: `scheduler:${invocation.skillId}:${Date.now()}`,
-      sessionId: '__autonomous__',
-      trigger: { type: 'event', detail: 'scheduler' },
-      input: {},
-      executor: async () => {
-        const ran = await coordinator.executeSkill(invocation)
-        if (!ran.ok) throw new Error(ran.error ?? 'legacy skill failed')
-        return { output: ran.output, data: ran }
-      }
-    })
-    return { ok: result.ok, output: result.output, error: result.errorMessage }
+    const turnId = `scheduler:${invocation.skillId}:${Date.now()}`
+    try {
+      const result = await invoker.invokeLegacy({
+        extensionId: invocation.skillId,
+        turnId,
+        sessionId: '__autonomous__',
+        trigger: { type: 'event', detail: 'scheduler' },
+        input: isRecord(invocation.args) ? invocation.args : {},
+        executor: async () => {
+          const ran = await coordinator.executeSkill(invocation)
+          if (!ran.ok) throw new Error(ran.error ?? 'legacy skill failed')
+          return { output: ran.output, data: ran }
+        }
+      })
+      return { ok: result.ok, output: result.output, error: result.errorMessage }
+    } finally {
+      invoker.finishTurn(turnId)
+    }
   }
 
   // 未登记能力的过渡回退：仍写审计，便于后续迁移

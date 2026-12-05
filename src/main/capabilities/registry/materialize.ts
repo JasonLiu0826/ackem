@@ -6,6 +6,7 @@ import { ARCHIVED_PLUGIN_IDS, ARCHIVED_SKILL_IDS } from '../../../shared/archive
 export interface MaterializeResult {
   written: number
   skipped: number
+  statesMigrated: number
   errors: Array<{ id: string; error: string }>
 }
 
@@ -26,12 +27,44 @@ export function materializeLegacyCards(
       ...(descriptor.runtime?.legacyIds ?? [])
     ]).filter((id): id is string => typeof id === 'string' && id.length > 0)
   )
+  const claimedByLegacyId = new Map<string, CapabilityDescriptor>()
+  for (const descriptor of builtinDescriptors) {
+    for (const legacyId of [
+      descriptor.runtime?.legacyId,
+      ...(descriptor.runtime?.legacyIds ?? [])
+    ]) {
+      if (typeof legacyId === 'string' && legacyId.length > 0) {
+        claimedByLegacyId.set(legacyId, descriptor)
+      }
+    }
+  }
 
-  const result: MaterializeResult = { written: 0, skipped: 0, errors: [] }
+  const result: MaterializeResult = { written: 0, skipped: 0, statesMigrated: 0, errors: [] }
   for (const view of legacyViews) {
     const { descriptor, state } = view
     const legacyId = descriptor.runtime?.legacyId
-    if (!legacyId || claimed.has(legacyId) || ARCHIVED.has(descriptor.id)) {
+    if (!legacyId || ARCHIVED.has(descriptor.id)) {
+      result.skipped += 1
+      continue
+    }
+    if (claimed.has(legacyId)) {
+      // 已由静态/内置卡认领：卡片定义不物化，但首次迁移要导入旧禁用/撤权状态
+      const target = claimedByLegacyId.get(legacyId)
+      if (target) {
+        try {
+          const statePath = join(dataRoot, 'capabilities', target.source, target.slug, 'state.json')
+          if (!existsSync(statePath)) {
+            mkdirSync(join(dataRoot, 'capabilities', target.source, target.slug), { recursive: true })
+            writeFileSync(statePath, JSON.stringify({ ...state, slug: target.slug }, null, 2), 'utf8')
+            result.statesMigrated += 1
+          }
+        } catch (error) {
+          result.errors.push({
+            id: descriptor.id,
+            error: error instanceof Error ? error.message : String(error)
+          })
+        }
+      }
       result.skipped += 1
       continue
     }

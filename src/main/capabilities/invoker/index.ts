@@ -176,9 +176,13 @@ export class CapabilityInvoker {
       }
     }
     const request: CapabilityInvokeRequest = {
-      capabilityId: `legacy:${input.extensionId}`,
+      // 使用规范卡片 ID：审批/获槽后都按规范 ID 重新解析，alias 只保留在 trigger 里追踪
+      capabilityId: lookup.view.descriptor.id,
       input: input.input ?? {},
-      trigger: input.trigger,
+      trigger: {
+        ...input.trigger,
+        detail: `${input.trigger.detail} [legacy:${input.extensionId}]`
+      },
       turnId: input.turnId,
       sessionId: input.sessionId,
       userMessage: input.userMessage,
@@ -244,6 +248,10 @@ export class CapabilityInvoker {
     }
     if (current.state.activeVersion !== pending.capabilityVersion) {
       return { error: '能力版本已变更，请重新发起操作' }
+    }
+    const approvalGate = this.checkGates(current, pending.request.input)
+    if (approvalGate) {
+      return { error: `能力状态已变化，请重新发起操作（${approvalGate.code}）` }
     }
     const currentHash = hashInvokeInput(normalizeEffectiveInput(current, pending.request))
     if (currentHash !== pending.operationHash) {
@@ -382,7 +390,7 @@ export class CapabilityInvoker {
       )
     }
     // 获槽后复核：等待期间可能被取消、禁用、撤权或换版
-    const current = resolved?.view ?? this.options.registry.resolve(request.capabilityId)
+    const current = this.options.registry.resolve(request.capabilityId) ?? resolved?.view
     const currentGate = current ? this.checkGates(current, request.input) : null
     if (!current || current.state.status !== 'active' || currentGate) {
       const code = current ? (currentGate?.code ?? 'capability_unavailable') : 'capability_unavailable'

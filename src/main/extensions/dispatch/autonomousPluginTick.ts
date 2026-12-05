@@ -4,6 +4,7 @@ import type { DispatchCatalogEntry } from '../protocols'
 import type { ExtensionsCoordinator } from '../coordinator'
 import { recordDispatchTrigger } from './dispatchSession'
 import { recordProactiveMessage } from '../policy/attentionBudget'
+import { recordLegacyFallback } from '../../capabilities/legacyFallback'
 import {
   capabilityExecutionGate,
   getCapabilityInvoker,
@@ -32,22 +33,28 @@ export async function tickAutonomousPluginEntry(
     let ok = false
     if (lookup?.kind === 'found') {
       if (!invoker) return false
-      const result = await invoker.invokeLegacy({
-        extensionId: entry.id,
-        turnId: `plugin-tick:${entry.id}:${now}`,
-        sessionId,
-        trigger: { type: 'event', detail: 'plugin-tick' },
-        input: {},
-        executor: async () => {
-          const ran = await coordinator.plugins.invokeOnEngineUpdate(entry.id, snapshot)
-          if (!ran?.ok) throw new Error('plugin hook failed')
-          return { output: undefined, data: ran }
-        }
-      })
-      ok = result.ok
+      const turnId = `plugin-tick:${entry.id}:${now}`
+      try {
+        const result = await invoker.invokeLegacy({
+          extensionId: entry.id,
+          turnId,
+          sessionId,
+          trigger: { type: 'event', detail: 'plugin-tick' },
+          input: {},
+          executor: async () => {
+            const ran = await coordinator.plugins.invokeOnEngineUpdate(entry.id, snapshot)
+            if (!ran?.ok) throw new Error('plugin hook failed')
+            return { output: undefined, data: ran }
+          }
+        })
+        ok = result.ok
+      } finally {
+        invoker.finishTurn(turnId)
+      }
     } else {
-      const result = await coordinator.plugins.invokeOnEngineUpdate(entry.id, snapshot)
-      ok = Boolean(result?.ok)
+      // 未登记/解析冲突：后台 hook 一律零执行，禁止直调旧插件
+      recordLegacyFallback({ site: 'plugin-tick', ref: entry.id, reason: 'capability_unmapped' })
+      return false
     }
     if (!ok) return false
 
