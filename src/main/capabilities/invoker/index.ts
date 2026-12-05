@@ -193,13 +193,14 @@ export class CapabilityInvoker {
       return { error: '操作参数已变更，请重新发起操作' }
     }
     this.approvals.delete(approvalId)
-    return this.invokeInternal(pending.request, true, approvalId)
+    return this.invokeInternal(pending.request, true, approvalId, true)
   }
 
   private async invokeInternal(
     request: CapabilityInvokeRequest,
     preapproved: boolean,
-    approvalId?: string
+    approvalId?: string,
+    allowClosedTurn = false
   ): Promise<CapabilityInvokeResult> {
     const startedAt = Date.now()
     const auditId = randomUUID()
@@ -208,7 +209,7 @@ export class CapabilityInvoker {
     if (request.signal?.aborted) {
       return this.fail(request, 'cancelled', '调用已取消', startedAt, auditId)
     }
-    if (this.ledger.isClosed(request.turnId)) {
+    if (!allowClosedTurn && this.ledger.isClosed(request.turnId)) {
       return this.fail(request, 'internal', '轮次已关闭，请使用新的 turnId 重新发起', startedAt, auditId)
     }
 

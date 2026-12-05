@@ -39,7 +39,10 @@ export function setCapabilityInvoker(invoker: CapabilityInvoker | null): void {
  * 未被覆盖的能力默认允许（保持旧行为）。
  */
 /** 后台/旧入口的统一执行门控：状态 + 权限 + 高风险放行。 */
-export function capabilityExecutionGate(extensionId: string): { allowed: boolean; reason?: string } {
+export function capabilityExecutionGate(
+  extensionId: string,
+  options: { interactive?: boolean } = {}
+): { allowed: boolean; reason?: string } {
   const registry = currentRegistry
   // P0：注册表未就绪时 fail-closed，后台/旧入口不得默认放行
   if (!registry) return { allowed: false, reason: 'capability_registry_not_ready' }
@@ -51,7 +54,8 @@ export function capabilityExecutionGate(extensionId: string): { allowed: boolean
   const granted = new Set(view.state.grantedPermissions)
   const missing = view.descriptor.permissions.filter((permission) => !granted.has(permission))
   if (missing.length > 0) return { allowed: false, reason: 'permission_denied' }
-  if (view.descriptor.risk === 'restricted' && !view.state.autoAllow) {
+  // 交互式入口交给 Invoker 按实际动作决定是否申请单次审批；无人值守入口直接拒绝
+  if (!options.interactive && view.descriptor.risk === 'restricted' && !view.state.autoAllow) {
     return { allowed: false, reason: 'approval_required' }
   }
   return { allowed: true }

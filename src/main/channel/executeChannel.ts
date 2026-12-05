@@ -256,7 +256,7 @@ async function performPlugin(
 
   // 所有 plugin 路径（天气/计时器/通用 dispatch）统一先过能力状态门控
   const capabilityRegistry = getCapabilityRegistry()
-  const gate = capabilityExecutionGate(extensionId)
+  const gate = capabilityExecutionGate(extensionId, { interactive: true })
   if (!gate.allowed) {
     return afterPluginWrite(
       recordPlugin(port, run, 'failed', gate.reason ?? 'capability_unavailable', 2, 'capability_unavailable'),

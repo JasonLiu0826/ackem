@@ -5,12 +5,16 @@ import { CapabilityCandidateStore } from '../capabilities/candidates'
 
 type SetStatusInput = { id: string; status: 'active' | 'suspended' | 'disabled' }
 
-/** 只接受应用窗口（file:// 或 dev localhost）发起的变更；拒绝其他 webContents。 */
+/** 只接受应用主窗口主 frame 发起的调用；拒绝缺失 frame 或非应用入口。 */
 function assertTrustedSender(event: Electron.IpcMainInvokeEvent): string | null {
+  const frame = event.senderFrame
+  if (!frame) return 'untrusted sender'
   const win = BrowserWindow.fromWebContents(event.sender)
-  if (!win) return 'untrusted sender'
-  const url = event.senderFrame?.url ?? win.webContents.getURL()
-  const trusted = url.startsWith('file://') || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(url)
+  if (!win || win.webContents.mainFrame !== frame) return 'untrusted sender'
+  const url = frame.url
+  const trusted =
+    (url.startsWith('file://') && /(?:^|\/)index\.html(?:[?#]|$)/.test(url)) ||
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/(?:[?#].*)?$/.test(url)
   return trusted ? null : 'untrusted sender'
 }
 
@@ -105,7 +109,9 @@ export function registerCapabilityIpc(): void {
     }
   )
 
-  ipcMain.handle('capabilities:approvals', () => {
+  ipcMain.handle('capabilities:approvals', (event) => {
+    const untrusted = assertTrustedSender(event)
+    if (untrusted) return []
     return getCapabilityInvoker()?.listApprovals() ?? []
   })
 

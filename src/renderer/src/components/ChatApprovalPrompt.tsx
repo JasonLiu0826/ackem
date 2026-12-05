@@ -3,57 +3,93 @@ import type { ApprovalRequest } from '../../../shared/capabilities'
 
 type Prompt = ApprovalRequest & { turnId?: string; sessionId?: string }
 
-/** 聊天内高风险审批条：批准后立即恢复执行，并把结果回显在当前会话。 */
+interface ResultItem {
+  approvalId: string
+  sessionId?: string
+  text: string
+}
+
+/** 聊天内高风险审批条：按 approvalId 排队，批准后恢复执行并把结果回显。 */
 export function ChatApprovalPrompt(): JSX.Element | null {
-  const [prompt, setPrompt] = useState<Prompt | null>(null)
-  const [result, setResult] = useState<string | null>(null)
+  const [prompts, setPrompts] = useState<Prompt[]>([])
+  const [results, setResults] = useState<ResultItem[]>([])
 
   useEffect(() => {
     const off = window.ackem.onApprovalRequired?.((approval) => {
-      setPrompt(approval)
-      setResult(null)
+      setPrompts((prev) =>
+        prev.some((item) => item.approvalId === approval.approvalId)
+          ? prev
+          : [...prev, approval as Prompt]
+      )
     })
     return off
   }, [])
 
-  if (!prompt) {
-    return result ? (
-      <div className="fixed bottom-6 left-1/2 z-50 w-[min(560px,calc(100%-32px))] -translate-x-1/2 rounded-2xl border border-line bg-surface-raised px-4 py-3 text-xs shadow-lg">
-        {result}
-        <button type="button" className="ml-3 underline" onClick={() => setResult(null)}>
-          关闭
-        </button>
-      </div>
-    ) : null
-  }
+  if (prompts.length === 0 && results.length === 0) return null
 
-  const decide = async (allow: boolean): Promise<void> => {
+  const decide = async (prompt: Prompt, allow: boolean): Promise<void> => {
     const response = await window.ackem.capabilities.approve(prompt.approvalId, allow)
-    if (!response.ok) {
-      setResult(`审批失败：${response.error ?? '未知错误'}`)
+    let text: string
+    if (!response.ok && !response.result) {
+      text = `审批失败：${response.error ?? '未知错误'}`
     } else if (response.result?.ok) {
-      setResult(`已执行：${response.result.output ?? '完成'}`)
+      text = `已执行：${response.result.output ?? '完成'}`
     } else {
-      setResult(`未执行：${response.result?.errorMessage ?? response.result?.errorCode ?? '已拒绝'}`)
+      text = `未执行：${response.result?.errorMessage ?? response.result?.errorCode ?? '已拒绝'}`
     }
-    setPrompt(null)
+    setResults((prev) => [
+      ...prev,
+      { approvalId: prompt.approvalId, sessionId: prompt.sessionId, text }
+    ])
+    setPrompts((prev) => prev.filter((item) => item.approvalId !== prompt.approvalId))
   }
 
   return (
-    <div className="fixed bottom-6 left-1/2 z-50 w-[min(620px,calc(100%-32px))] -translate-x-1/2 rounded-2xl border border-amber-400/60 bg-surface-raised px-4 py-3 text-xs shadow-lg">
-      <div className="font-medium">高风险操作需要确认</div>
-      <div className="mt-1 break-all opacity-90">{prompt.summary}</div>
-      <div className="mt-1 opacity-60">
-        会话：{prompt.sessionId ?? '当前会话'} · 到期：{new Date(prompt.expiresAt).toLocaleTimeString()}
-      </div>
-      <div className="mt-2 flex gap-2">
-        <button type="button" className="rounded bg-amber-600 px-3 py-1 text-white" onClick={() => void decide(true)}>
-          允许一次
-        </button>
-        <button type="button" className="rounded border border-line px-3 py-1" onClick={() => void decide(false)}>
-          拒绝
-        </button>
-      </div>
+    <div className="fixed bottom-6 left-1/2 z-50 flex w-[min(680px,calc(100%-32px))] -translate-x-1/2 flex-col gap-2">
+      {prompts.map((prompt) => (
+        <div
+          key={prompt.approvalId}
+          className="rounded-2xl border border-amber-400/60 bg-surface-raised px-4 py-3 text-xs shadow-lg"
+        >
+          <div className="font-medium">高风险操作需要确认</div>
+          <div className="mt-1 break-all opacity-90">{prompt.summary}</div>
+          <div className="mt-1 opacity-60">
+            会话：{prompt.sessionId ?? '当前会话'} · 到期：{new Date(prompt.expiresAt).toLocaleTimeString()}
+          </div>
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              className="rounded bg-amber-600 px-3 py-1 text-white"
+              onClick={() => void decide(prompt, true)}
+            >
+              允许一次
+            </button>
+            <button
+              type="button"
+              className="rounded border border-line px-3 py-1"
+              onClick={() => void decide(prompt, false)}
+            >
+              拒绝
+            </button>
+          </div>
+        </div>
+      ))}
+      {results.map((item) => (
+        <div
+          key={item.approvalId}
+          className="rounded-2xl border border-line bg-surface-raised px-4 py-2 text-xs shadow-lg"
+        >
+          {item.text}
+          {item.sessionId ? <span className="ml-2 opacity-60">（会话 {item.sessionId}）</span> : null}
+          <button
+            type="button"
+            className="ml-3 underline"
+            onClick={() => setResults((prev) => prev.filter((entry) => entry.approvalId !== item.approvalId))}
+          >
+            关闭
+          </button>
+        </div>
+      ))}
     </div>
   )
 }

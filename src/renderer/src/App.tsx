@@ -291,6 +291,7 @@ export default function App(): JSX.Element {
       </div>
       <TheaterView />
       <CommandPalette />
+      <ChatApprovalPrompt />
       <PlanPanel />
       <BackgroundTasksPanel />
       <PermissionRequestModal
