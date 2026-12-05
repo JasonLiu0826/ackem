@@ -50,9 +50,10 @@ export async function runOfflineThoughtOnExit(dataRoot: string, sessionId: strin
       }
     })
     if (!invoked.ok) return 0
-    const data = invoked.data
-    return typeof data === 'object' && data && 'count' in data
-      ? Number((data as { count: number }).count)
+    const skillResult = invoked.data as { data?: unknown } | undefined
+    const count = skillResult?.data
+    return typeof count === 'object' && count && 'count' in count
+      ? Number((count as { count: number }).count)
       : 0
   } finally {
     invoker.finishTurn(turnId)

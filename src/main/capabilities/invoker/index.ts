@@ -294,7 +294,7 @@ export class CapabilityInvoker {
     const expectedBinding = capabilityBindingFingerprint(view)
 
     // 写操作结果未知时禁止自动重试，避免底层副作用未停止时重复提交
-    const writeKey = `${request.capabilityId}|${inputHash}`
+    const writeKey = unknownWriteKey(request.capabilityId, request.operation, effectiveInput)
     if (this.isWriteCapability(view)) {
       const unknown = this.unknownWrites.get(writeKey)
       if (unknown) {
@@ -515,8 +515,8 @@ export class CapabilityInvoker {
   }
 
   /** 写操作超时后由上层确认外部状态，再允许重试。 */
-  clearUnknownWrite(capabilityId: string, input: unknown): boolean {
-    return this.unknownWrites.delete(`${capabilityId}|${hashInvokeInput(input)}`)
+  clearUnknownWrite(capabilityId: string, input: unknown, operation?: string): boolean {
+    return this.unknownWrites.delete(unknownWriteKey(capabilityId, operation, input))
   }
 
   private isWriteCapability(view: CapabilityView): boolean {
@@ -774,6 +774,10 @@ function capabilityBindingFingerprint(view: CapabilityView): string {
 
 function hashActionInput(request: CapabilityInvokeRequest, input: unknown): string {
   return hashInvokeInput({ operation: request.operation ?? null, input })
+}
+
+function unknownWriteKey(capabilityId: string, operation: string | undefined, input: unknown): string {
+  return capabilityId + '|' + hashInvokeInput({ operation: operation ?? null, input })
 }
 
 function formatApprovalSummary(

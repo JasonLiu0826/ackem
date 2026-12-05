@@ -122,9 +122,10 @@ export class ExtensionsCoordinator {
     const registry = getCapabilityRegistry()
     if (!invoker || !registry) return
     for (const view of registry.list()) {
-      if (view.descriptor.kind !== 'hook' || view.state.status !== 'active') continue
+      if (view.state.status !== 'active') continue
       const legacyId = view.descriptor.runtime?.legacyId
       if (!legacyId) continue
+      if (!this.plugins.get(legacyId)?.hooks?.onEngineUpdate) continue
       const turnId = `snapshot:${legacyId}:${randomUUID()}`
       invoker.beginTurn(turnId)
       void invoker
@@ -137,7 +138,8 @@ export class ExtensionsCoordinator {
           input: {},
           executor: async () => {
             const ran = await this.plugins.invokeOnEngineUpdate(legacyId, snapshot)
-            if (ran && !ran.ok) throw new Error('snapshot hook failed')
+            if (!ran) throw new Error('snapshot hook not started')
+            if (!ran.ok) throw new Error('snapshot hook failed')
             return { output: undefined, data: ran }
           }
         })

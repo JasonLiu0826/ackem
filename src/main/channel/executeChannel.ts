@@ -322,6 +322,7 @@ async function performPlugin(
       turnId: input.turnId ?? ('timer:' + input.chatSessionId + ':' + Date.now()),
       sessionId: input.chatSessionId,
       trigger: { type: 'explicit', detail: 'timer_start' },
+      operation: 'timer_start',
       input: plan.params ?? {},
       executor: async ({ request }) => {
         const approvedParams = request.input && typeof request.input === 'object' && !Array.isArray(request.input) ? (request.input as Record<string, unknown>) : {}

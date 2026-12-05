@@ -40,6 +40,7 @@ export async function tickAutonomousPluginEntry(
           turnId,
           sessionId,
           trigger: { type: 'event', detail: 'plugin-tick' },
+          operation: entry.id,
           input: {},
           executor: async () => {
             const ran = await coordinator.plugins.invokeOnEngineUpdate(entry.id, snapshot)
