@@ -1123,6 +1123,9 @@ contextBridge.exposeInMainWorld('ackem', {
       ipcRenderer.invoke('capabilities:approve', { approvalId, allow }),
     candidates: (status?: string): Promise<import('../shared/capabilities').CapabilityIdea[]> =>
       ipcRenderer.invoke('capabilities:candidates', status),
+    legacyFallbacks: (): Promise<
+      Array<{ site: string; ref: string; reason: string; count: number; lastAt: string }>
+    > => ipcRenderer.invoke('capabilities:legacy-fallbacks'),
     addCandidate: (input: {
       title: string
       description?: string

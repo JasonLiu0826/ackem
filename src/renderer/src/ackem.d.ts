@@ -429,6 +429,7 @@ export type AckemApi = {
       error?: string
     }>
     candidates: (status?: string) => Promise<import('../../shared/capabilities').CapabilityIdea[]>
+    legacyFallbacks?: () => Promise<Array<{ site: string; ref: string; reason: string; count: number; lastAt: string }>>
     addCandidate: (input: {
       title: string
       description?: string
