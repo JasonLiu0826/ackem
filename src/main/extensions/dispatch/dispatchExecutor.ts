@@ -45,7 +45,8 @@ export async function executeDispatchedExtension(
   userMessage: string,
   sessionId: string,
   snapshot: EngineSnapshot,
-  args?: Record<string, unknown>
+  args?: Record<string, unknown>,
+  turnId?: string
 ): Promise<DispatchExecutionResult> {
   if (!isDispatchExtensionActive(coordinator, extensionId)) {
     return { events: [], ok: false, errorCode: 'extension_inactive' }
@@ -72,22 +73,29 @@ export async function executeDispatchedExtension(
         if (!capabilityInvoker) {
           return { events: [], ok: false, errorCode: 'capability_unavailable' }
         }
-        const result = await capabilityInvoker.invoke({
-          capabilityId: resolution.view.descriptor.id,
-          input: args ?? {},
-          trigger: { type: 'event', detail: 'dispatch:auto_invoke' },
-          turnId: `dispatch:${sessionId}:${extensionId}:${Date.now()}`,
-          sessionId,
-          userMessage
-        })
-        if (!result.ok) {
-          return { events: [], ok: false, errorCode: result.errorCode ?? 'capability_failed' }
-        }
-        notifyExtensionInvoke(extensionId, resolution.view.descriptor.name)
-        return {
-          events: [],
-          ok: true,
-          contextInjection: result.output?.trim() || undefined
+        const effectiveTurnId = turnId ?? `dispatch:${sessionId}:${extensionId}:${randomUUID()}`
+        const ownsTurn = !turnId
+        capabilityInvoker.beginTurn(effectiveTurnId)
+        try {
+          const result = await capabilityInvoker.invoke({
+            capabilityId: resolution.view.descriptor.id,
+            input: args ?? {},
+            trigger: { type: 'event', detail: 'dispatch:auto_invoke' },
+            turnId: effectiveTurnId,
+            sessionId,
+            userMessage
+          })
+          if (!result.ok) {
+            return { events: [], ok: false, errorCode: result.errorCode ?? 'capability_failed' }
+          }
+          notifyExtensionInvoke(extensionId, resolution.view.descriptor.name)
+          return {
+            events: [],
+            ok: true,
+            contextInjection: result.output?.trim() || undefined
+          }
+        } finally {
+          if (ownsTurn) capabilityInvoker.finishTurn(effectiveTurnId)
         }
       }
     }

@@ -244,6 +244,7 @@ async function performPlugin(
     coordinator?: ExtensionsCoordinator | null
     snapshot?: EngineSnapshot
     dataRoot?: string
+    turnId?: string
   },
   port: ActionPort,
   run: ActionRun,
@@ -285,7 +286,8 @@ async function performPlugin(
       input.userText,
       input.chatSessionId,
       input.snapshot!,
-      pickSlots(plan.params)
+      pickSlots(plan.params),
+      input.turnId
     )
     if (exec.ok === true) {
       if (exec.contextInjection) notes.push(exec.contextInjection)

@@ -48,6 +48,7 @@ export type CapabilityExecutor = (input: {
 
 export interface CapabilityAuditEvent {
   capabilityId: string
+  capabilityVersion?: string
   turnId: string
   sessionId: string
   trigger: CapabilityInvokeTrigger
@@ -55,5 +56,6 @@ export interface CapabilityAuditEvent {
   errorCode?: CapabilityErrorCode
   durationMs: number
   deduped?: boolean
+  auditId?: string
   at: string
 }

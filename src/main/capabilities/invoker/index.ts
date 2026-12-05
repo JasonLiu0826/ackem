@@ -26,6 +26,7 @@ export interface CapabilityInvokerOptions {
 export class CapabilityInvoker {
   private executors = new Map<string, CapabilityExecutor>()
   private ledger = new ExecutionLedger()
+  private inFlight = new Map<string, Promise<CapabilityInvokeResult>>()
   private readonly now: () => Date
 
   constructor(private readonly options: CapabilityInvokerOptions) {
@@ -46,31 +47,52 @@ export class CapabilityInvoker {
 
   finishTurn(turnId: string): void {
     this.ledger.finishTurn(turnId)
+    for (const key of this.inFlight.keys()) {
+      if (key.startsWith(`${turnId}|`)) this.inFlight.delete(key)
+    }
   }
 
   async invoke(request: CapabilityInvokeRequest): Promise<CapabilityInvokeResult> {
     const startedAt = Date.now()
     const auditId = randomUUID()
+
+    // 预取消：调用前已取消则绝不启动 executor
+    if (request.signal?.aborted) {
+      return this.fail(request, 'cancelled', '调用已取消', startedAt, auditId)
+    }
+
     const view = this.options.registry.resolve(request.capabilityId)
     if (!view) return this.fail(request, 'capability_unavailable', '能力不存在或未启用', startedAt, auditId)
 
     const gate = this.checkGates(view)
     if (gate) return this.fail(request, gate.code, gate.message, startedAt, auditId)
 
-    const inputHash = hashInvokeInput(request.input)
+    // P0-B：去重/审批基于规范化后的“实际执行参数”，而不是原始 request.input
+    const effectiveInput = normalizeEffectiveInput(view, request)
+    const effectiveRequest: CapabilityInvokeRequest = { ...request, input: effectiveInput }
+    const inputHash = hashInvokeInput(effectiveInput)
     const dedupeEnabled = !view.descriptor.invocation.allowRepeatPerTurn
+    const flightKey = `${request.turnId}|${request.capabilityId}|${inputHash}`
+
     if (dedupeEnabled) {
       const cached = this.ledger.lookup(request.turnId, request.capabilityId, inputHash)
       if (cached) {
-        const result: CapabilityInvokeResult = { ...cached, deduped: true }
-        this.emitAudit(request, result, auditId)
+        const result: CapabilityInvokeResult = { ...cached, deduped: true, auditId }
+        this.emitAudit(effectiveRequest, result, auditId, view)
+        return result
+      }
+      const existing = this.inFlight.get(flightKey)
+      if (existing) {
+        const shared = await this.waitForShared(existing, effectiveRequest, startedAt, auditId)
+        const result: CapabilityInvokeResult = { ...shared, deduped: true, auditId }
+        this.emitAudit(effectiveRequest, result, auditId, view)
         return result
       }
     }
 
     const executor = this.executors.get(request.capabilityId)
     if (!executor) {
-      return this.fail(request, 'internal', '能力未注册执行器', startedAt, auditId)
+      return this.fail(effectiveRequest, 'internal', '能力未注册执行器', startedAt, auditId)
     }
 
     const timeoutMs = view.descriptor.limits.timeoutMs ?? this.options.defaultTimeoutMs ?? 20_000
@@ -78,6 +100,16 @@ export class CapabilityInvoker {
     const onAbort = () => controller.abort()
     request.signal?.addEventListener('abort', onAbort)
     const timer = setTimeout(() => controller.abort(), timeoutMs)
+
+    let resolveShared: (result: CapabilityInvokeResult) => void = () => {}
+    if (dedupeEnabled) {
+      this.inFlight.set(
+        flightKey,
+        new Promise<CapabilityInvokeResult>((resolve) => {
+          resolveShared = resolve
+        })
+      )
+    }
 
     let result: CapabilityInvokeResult
     try {
@@ -89,7 +121,7 @@ export class CapabilityInvoker {
         )
       })
       const raw = await Promise.race([
-        executor({ view, request: { ...request, signal: controller.signal } }),
+        executor({ view, request: { ...effectiveRequest, signal: controller.signal } }),
         abortPromise
       ])
       result = {
@@ -108,17 +140,50 @@ export class CapabilityInvoker {
         : aborted
           ? 'timeout'
           : 'provider_error'
-      result = this.fail(request, code, error instanceof Error ? error.message : String(error), startedAt, auditId)
-      this.emitAudit(request, result, auditId)
-      return result
+      result = this.failFor(error, effectiveRequest, code, startedAt, auditId)
     } finally {
       clearTimeout(timer)
       request.signal?.removeEventListener('abort', onAbort)
+      if (dedupeEnabled) {
+        this.inFlight.delete(flightKey)
+        resolveShared(result!)
+      }
     }
 
-    if (dedupeEnabled) this.ledger.record(request.turnId, request.capabilityId, inputHash, result)
-    this.emitAudit(request, result, auditId)
-    return result
+    if (result!.ok && dedupeEnabled) {
+      this.ledger.record(request.turnId, request.capabilityId, inputHash, result!)
+    }
+    this.emitAudit(effectiveRequest, result!, auditId, view)
+    return result!
+  }
+
+  /** 等待共享执行；单个等待者取消不应取消 owner，也不应让 owner 结果丢失。 */
+  private async waitForShared(
+    promise: Promise<CapabilityInvokeResult>,
+    request: CapabilityInvokeRequest,
+    startedAt: number,
+    auditId: string
+  ): Promise<CapabilityInvokeResult> {
+    const signal = request.signal
+    if (!signal) return promise
+    if (signal.aborted) {
+      return this.fail(request, 'cancelled', '调用已取消', startedAt, auditId)
+    }
+    const aborted = new Promise<CapabilityInvokeResult>((resolve) => {
+      signal.addEventListener(
+        'abort',
+        () =>
+          resolve({
+            ok: false,
+            errorCode: 'cancelled',
+            errorMessage: '调用已取消',
+            durationMs: Date.now() - startedAt,
+            auditId
+          }),
+        { once: true }
+      )
+    })
+    return Promise.race([promise, aborted])
   }
 
   private checkGates(view: CapabilityView): { code: CapabilityErrorCode; message: string } | null {
@@ -155,13 +220,32 @@ export class CapabilityInvoker {
     return result
   }
 
+  /** 失败结果构造（不写审计），用于 try/catch 后统一出口，避免重复审计。 */
+  private failFor(
+    error: unknown,
+    request: CapabilityInvokeRequest,
+    code: CapabilityErrorCode,
+    startedAt: number,
+    auditId: string
+  ): CapabilityInvokeResult {
+    return {
+      ok: false,
+      errorCode: code,
+      errorMessage: error instanceof Error ? error.message : String(error),
+      durationMs: Date.now() - startedAt,
+      auditId
+    }
+  }
+
   private emitAudit(
     request: CapabilityInvokeRequest,
     result: CapabilityInvokeResult,
-    auditId: string
+    auditId: string,
+    view?: CapabilityView
   ): void {
     this.options.onAudit?.({
       capabilityId: request.capabilityId,
+      capabilityVersion: view?.state.activeVersion,
       turnId: request.turnId,
       sessionId: request.sessionId,
       trigger: request.trigger,
@@ -169,7 +253,30 @@ export class CapabilityInvoker {
       errorCode: result.errorCode,
       durationMs: result.durationMs,
       deduped: result.deduped,
+      auditId,
       at: this.now().toISOString()
     })
   }
+}
+
+/**
+ * 规范化“实际执行参数”：执行器会在 input 为空时回退 userMessage，
+ * 去重与审批必须基于同一份参数，否则会漏去重或误去重。
+ */
+export function normalizeEffectiveInput(view: CapabilityView, request: CapabilityInvokeRequest): unknown {
+  const input = isRecord(request.input) ? { ...request.input } : {}
+  const slug = view.descriptor.slug
+  const message = request.userMessage?.trim()
+  if (!message) return input
+  if (slug === 'search' && typeof input.query !== 'string') {
+    input.query = message
+  }
+  if (slug === 'schedule' && input.action === 'remove' && typeof input.content !== 'string') {
+    input.content = message
+  }
+  return input
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
