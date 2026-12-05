@@ -1,6 +1,7 @@
 import { runSharedWebSearch } from '../../../../../ackemcode/webSearch'
 import { randomUUID } from 'node:crypto'
 import { getCapabilityInvoker, getCapabilityRegistry } from '../../../../../capabilities/runtime'
+import { recordLegacyFallback } from '../../../../../capabilities/legacyFallback'
 // [search] — L5 联网搜索实现
 // 与 AckemCode 共用 web_search 服务商和配置，不再解析搜索引擎 HTML。
 
@@ -73,6 +74,7 @@ export async function searchWebWithMeta(
     const provider = (result.data as { provider?: string } | undefined)?.provider
     return { results, engine: provider ?? 'capability' }
   }
+  recordLegacyFallback({ site: 'search', ref: 'builtin/search@1.0.0', reason: 'capability_not_ready' })
   const searched = await runSharedWebSearch({ query: q, ...filters })
   if (!searched.ok) throw new Error(searched.output)
   return { results: (searched.hits ?? []).map(hit => ({ title: hit.title, url: hit.url, snippet: hit.snippet ?? '' })), engine: searched.provider ?? 'web-search' }

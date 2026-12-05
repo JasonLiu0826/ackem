@@ -37,6 +37,7 @@ import { getExtensionsCoordinator } from '../extensions/runtime'
 import { preExecuteWeatherQuery } from '../extensions/skills/builtin/tool/weather-sense/weatherPreExecute'
 import { preExecuteWebSearch } from '../extensions/skills/builtin/tool/web-search/preExecute'
 import { invokeMappedLegacy } from '../capabilities/runtime'
+import { recordLegacyFallback } from '../capabilities/legacyFallback'
 import { PRIMARY_AGENT_ID, sessionIdForAgent } from '../social/agents/agentPaths'
 import { isPrimaryCompanion, isSocialMember } from '../social/agents/guards'
 import { withAgentContext } from '../social/agents/withAgentContext'
@@ -303,6 +304,7 @@ async function runCompanionTurnInner(
             return { output: block.summary }
           }
         })
+        if (!weatherMapped.ok && (weatherMapped.error === 'capability_unmapped' || weatherMapped.error === 'capability_invoker_not_ready')) recordLegacyFallback({ site: 'channel-weather', ref: 'ackem/weather-sense@0.0.1', reason: weatherMapped.error })
         const weatherFallback =
           weatherMapped.error === 'capability_unmapped' || weatherMapped.error === 'capability_invoker_not_ready'
             ? await preExecuteWeatherQuery(extCoordinator, userText)
@@ -332,6 +334,7 @@ async function runCompanionTurnInner(
               return { output: block }
             }
           })
+          if (!webMapped.ok && (webMapped.error === 'capability_unmapped' || webMapped.error === 'capability_invoker_not_ready')) recordLegacyFallback({ site: 'channel-web-search', ref: 'ackem/web-search@1.0.0', reason: webMapped.error })
           const webBlock = webMapped.ok
             ? webMapped.output
             : webMapped.error === 'capability_unmapped' || webMapped.error === 'capability_invoker_not_ready'

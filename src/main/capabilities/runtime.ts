@@ -11,6 +11,7 @@ import { recallMemoryFacts, rememberMemoryFact } from './adapters/legacyMemory'
 import { CapabilityRegistry } from './registry'
 import { broadcastToRenderers } from '../rendererBroadcast'
 import { CapabilityInvoker } from './invoker'
+import { recordLegacyFallback } from './legacyFallback'
 import type { CapabilityExecutor } from './invoker/types'
 import { appendCapabilityAudit } from './audit'
 
@@ -285,6 +286,10 @@ export async function bootCapabilityRegistry(input: {
   }
 
   return { registry, invoker }
+}
+
+function inferenceSafeRef(value: unknown): string {
+  return typeof value === 'string' && value.length > 0 ? value : '(unknown)'
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

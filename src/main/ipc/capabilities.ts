@@ -4,6 +4,7 @@ import { getMainWindowRef } from '../uiWindow'
 import { getCapabilityInvoker, getCapabilityRegistry } from '../capabilities/runtime'
 import { CapabilityCandidateStore } from '../capabilities/candidates'
 import { appendUnifiedChatMessage } from '../chat/unifiedChatHistory'
+import { legacyFallbackStats } from '../capabilities/legacyFallback'
 
 type SetStatusInput = { id: string; status: 'active' | 'suspended' | 'disabled' }
 
@@ -160,7 +161,14 @@ export function registerCapabilityIpc(): void {
     }
   )
 
-  ipcMain.handle('capabilities:candidates', (_event, status?: string) => {
+  ipcMain.handle('capabilities:legacy-fallbacks', (event) => {
+    const untrusted = assertTrustedSender(event)
+    if (untrusted) return []
+    return legacyFallbackStats()
+  })
+
+  ipcMain.handle(
+    'capabilities:candidates', (_event, status?: string) => {
     const registry = getCapabilityRegistry()
     if (!registry) return []
     return new CapabilityCandidateStore(registry.dataRootDir()).list(status as never)

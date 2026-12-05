@@ -6,6 +6,7 @@ import { recordDispatchTrigger } from './dispatchSession'
 import { publishExtensionTriggeredById } from '../../extensionTriggerBus'
 import { notifyExtensionInvoke } from '../extensionInvokeToast'
 import { getCapabilityInvoker, getCapabilityRegistry, isCapabilityExecutionAllowed } from '../../capabilities/runtime'
+import { recordLegacyFallback } from '../../capabilities/legacyFallback'
 
 function resolveSkillContextInjection(result: SkillResult): string | undefined {
   const fromEvent = result.events.find(
@@ -138,6 +139,7 @@ export async function executeDispatchedExtension(
       }
     }
 
+  if (capabilityRegistry) recordLegacyFallback({ site: 'dispatch', ref: extensionId, reason: 'card_not_found' })
   const skillHandler = coordinator.getSkillHandler(extensionId)
   if (skillHandler) {
     const result = await coordinator.skills.execute({

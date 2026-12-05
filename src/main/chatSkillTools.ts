@@ -5,6 +5,7 @@ import { notifyExtensionInvoke } from './extensions/extensionInvokeToast'
 import { getExtensionsCoordinator } from './extensions/runtime'
 import { CAPABILITY_CAPACITY } from '../shared/capabilities'
 import { getCapabilityInvoker, getCapabilityRegistry } from './capabilities/runtime'
+import { recordLegacyFallback } from './capabilities/legacyFallback'
 import type { SkillFunctionDef } from './extensions/skills/types'
 import type { SkillResult } from './extensions/skills/types'
 
@@ -168,6 +169,7 @@ export async function executeSkillToolCallDetailed(
   // 过渡回退：能力卡片未登记（not_found）时才走旧路径
   if (!coordinator) return null
 
+  if (registry) recordLegacyFallback({ site: 'chat-tool', ref: toolName, reason: 'card_not_found' })
   const handler = coordinator.skills.findByFunctionName(toolName)
   if (!handler) {
     if (toolName === 'web_search') {

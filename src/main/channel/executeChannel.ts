@@ -5,6 +5,7 @@ import type { ExtensionsCoordinator } from '../extensions/coordinator'
 import type { EngineSnapshot } from '../extensions/protocols'
 import { executeDispatchedExtension } from '../extensions/dispatch/dispatchExecutor'
 import { getCapabilityInvoker, getCapabilityRegistry, capabilityExecutionGate } from '../capabilities/runtime'
+import { recordLegacyFallback } from '../capabilities/legacyFallback'
 import { isWeatherQuery } from '../extensions/skills/builtin/tool/weather-sense/weatherIntent'
 import { preExecuteWeatherQuery } from '../extensions/skills/builtin/tool/weather-sense/weatherPreExecute'
 import { timerStartDecision } from './pluginRuntime'
@@ -304,6 +305,7 @@ async function performPlugin(
         'capability invoker not ready'
       )
     }
+    recordLegacyFallback({ site: 'channel-weather', ref: extensionId, reason: 'card_not_found' })
     const weatherGate = capabilityExecutionGate(extensionId)
     if (!weatherGate.allowed) {
       return afterPluginWrite(
@@ -343,7 +345,8 @@ async function performPlugin(
         trigger: { type: 'explicit', detail: 'timer_start' },
         input: plan.params ?? {},
         executor: async () => {
-          const runtime = startPluginRuntime({ extensionId, tag: plan.tag, params: plan.params })
+          recordLegacyFallback({ site: 'channel-timer', ref: extensionId, reason: 'card_not_found' })
+    const runtime = startPluginRuntime({ extensionId, tag: plan.tag, params: plan.params })
           if (runtime.receipt.kind !== 'timer_start') return { output: runtime.note }
           if (!runtime.ok) throw new Error(runtime.note ?? 'timer start failed')
           return { output: runtime.note, data: { runtime } }
@@ -367,6 +370,7 @@ async function performPlugin(
       )
     }
     // Transitional fallback: unmigrated timer capability, strict gate already applied above
+    recordLegacyFallback({ site: 'channel-timer', ref: extensionId, reason: 'card_not_found' })
     const runtime = startPluginRuntime({ extensionId, tag: plan.tag, params: plan.params })
     if (!runtime.ok) {
       const note = runtime.note ?? 'timer start failed'
