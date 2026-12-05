@@ -409,7 +409,7 @@ export class CapabilityRegistry {
   canAdmit(domain: string): boolean {
     const usage = countDomainUsage(this.list())
     const limit = domain === 'experiment' ? CAPABILITY_CAPACITY.experimentSlots : CAPABILITY_CAPACITY.maxPerDomain
-    return (usage[domain] ?? 0) < limit
+    return (usage[domain as keyof typeof usage] ?? 0) < limit
   }
 
   private lookupKey(idOrKey: string): string | null {
