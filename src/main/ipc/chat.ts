@@ -1060,9 +1060,10 @@ export function registerChatIpc(): void {
   ipcMain.handle('chat:loadHistory', (_e, opts?: { targetAgentId?: string }) => {
     const root = currentDataRoot()
     const targetAgentId = resolveTargetAgentId(opts?.targetAgentId)
+    const settings = loadSettings()
     const sid = isSocialMember(targetAgentId, root)
       ? sessionIdForAgent(targetAgentId)
-      : currentSessionId()
+      : settings.activeSessionId || currentSessionId()
     return loadUnifiedChatRows(root, sid)
   })
 
@@ -1072,9 +1073,10 @@ export function registerChatIpc(): void {
     const root = currentDataRoot()
     const targetAgentId = resolveTargetAgentId(opts?.targetAgentId)
     const dir = join(root, 'companion')
+    const settings = loadSettings()
     const sid = isSocialMember(targetAgentId, root)
       ? sessionIdForAgent(targetAgentId)
-      : currentSessionId()
+      : settings.activeSessionId || currentSessionId()
     mkdirSync(dir, { recursive: true })
     const durable = loadUnifiedChatRows(root, sid).filter(row => row.origin === 'action_result' || row.origin === 'reminder' || row.origin === 'companionship')
     const incoming = [...rows]

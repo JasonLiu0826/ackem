@@ -968,6 +968,10 @@ export function ChatPage({ companionPanelOpen = false, onToggleCompanionPanel }:
                         ).length
                         turnRef.current = userTurns
                       }
+                    } else {
+                      // 切到空会话必须清空旧会话消息，避免 A 的历史残留在 B
+                      setRows([])
+                      turnRef.current = 0
                     }
                     pushToast('已切换会话')
                   } else {
