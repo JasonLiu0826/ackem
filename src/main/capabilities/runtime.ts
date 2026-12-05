@@ -3,6 +3,7 @@ import type { PluginInstance } from '../extensions/plugins/types'
 import { adaptLegacyExtensions } from './adapters/legacy'
 import { materializeLegacyCards } from './registry/materialize'
 import { BUILTIN_CAPABILITY_DESCRIPTORS } from './builtin'
+import { LEGACY_COMPAT_CAPABILITY_DESCRIPTORS } from './builtin/legacyCatalog'
 import { executeScheduleAction } from './builtin/schedule/handler'
 import { executeMemoryAction } from './builtin/memory/handler'
 import { executeSearchCapability } from './builtin/search/executor'
@@ -175,10 +176,11 @@ export async function bootCapabilityRegistry(input: {
   legacyPluginHookExecutor?: LegacyPluginHookExecutor
 }): Promise<{ registry: CapabilityRegistry; invoker: CapabilityInvoker }> {
   const registry = new CapabilityRegistry(input.dataRoot)
+  const builtinDescriptors = [...BUILTIN_CAPABILITY_DESCRIPTORS, ...LEGACY_COMPAT_CAPABILITY_DESCRIPTORS]
   const legacyViews = adaptLegacyExtensions(input.skills, input.plugins)
-  materializeLegacyCards(input.dataRoot, legacyViews, BUILTIN_CAPABILITY_DESCRIPTORS)
+  materializeLegacyCards(input.dataRoot, legacyViews, builtinDescriptors)
   // 磁盘卡片是唯一注册来源；旧 views 只用于本次物化，不再进入 Registry 状态
-  await registry.boot([], BUILTIN_CAPABILITY_DESCRIPTORS)
+  await registry.boot([], builtinDescriptors)
   setCapabilityRegistry(registry)
   // 能力列表/状态变化推送到渲染层，设置·能力页与路由面板共用
   registry.onChange((views) => {
