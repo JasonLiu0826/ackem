@@ -152,6 +152,8 @@ export interface CapabilityDescriptor {
 
   // 权限与限制
   permissions: CapabilityPermission[]
+  /** 按 action 细分的权限；未声明时回退 permissions */
+  permissionsByAction?: Record<string, CapabilityPermission[]>
   limits: CapabilityLimits
 
   // 风险（仅三类受限）

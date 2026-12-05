@@ -1,4 +1,4 @@
-import type { NativeSearchConnection } from '../../../../shared/capabilities'
+import type { NativeSearchConnection, SearchResult } from '../../../../shared/capabilities'
 import { runSearchWithProviders } from './handler'
 import type { ModelSearchProbeStore } from './probeStore'
 
@@ -6,6 +6,7 @@ export interface SearchCapabilityExecutionResult {
   ok: boolean
   output: string
   data?: Record<string, unknown>
+  sources?: SearchResult[]
   error?: string
 }
 
@@ -52,6 +53,7 @@ export async function executeSearchCapability(input: {
     return {
       ok: true,
       output,
+      sources: outcome.results,
       data: { query, provider: outcome.provider, degraded: outcome.degraded, nativeStatus: outcome.nativeStatus }
     }
   } catch (error) {

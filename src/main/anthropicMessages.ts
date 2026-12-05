@@ -492,7 +492,15 @@ export async function streamAnthropicMessages(
         ctxMsgsEarly,
         userMsg,
         webSearchQueries,
-        userTaskFrame
+        userTaskFrame,
+        undefined,
+        {
+          turnId: typeof body.turnId === 'string' ? body.turnId : undefined,
+          sessionId: typeof body.sessionId === 'string' ? body.sessionId : 'default',
+          userMessage: userMsg,
+          signal: externalSignal,
+          trigger: 'tool_call'
+        }
       )
       if (merged) {
         webSearchMerged = true

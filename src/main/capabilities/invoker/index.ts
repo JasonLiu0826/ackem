@@ -37,7 +37,7 @@ export interface CapabilityInvokerOptions {
  */
 export class CapabilityInvoker {
   private executors = new Map<string, CapabilityExecutor>()
-  private executorSlugs = new Map<string, CapabilityExecutor>()
+  private compatibleExecutors = new Map<string, CapabilityExecutor>()
   private activeExecutions = new Map<string, number>()
   private waiters = new Map<string, Array<{ grant: () => void; cancel: () => void }>>()
   private ledger = new ExecutionLedger()
@@ -51,22 +51,29 @@ export class CapabilityInvoker {
 
   registerExecutor(capabilityId: string, executor: CapabilityExecutor): void {
     this.executors.set(capabilityId, executor)
-    const parsed = parseCapabilityId(capabilityId)
-    if (parsed) this.executorSlugs.set(`${parsed.source}/${parsed.slug}`, executor)
   }
 
   unregisterExecutor(capabilityId: string): void {
     this.executors.delete(capabilityId)
-    const parsed = parseCapabilityId(capabilityId)
-    if (parsed) this.executorSlugs.delete(`${parsed.source}/${parsed.slug}`)
   }
 
-  /** P1：回滚后版本 id 变化，回退到同 slug 的 executor，避免“未注册执行器”。 */
+  /**
+   * P1：显式声明“该实现跨版本兼容”，仅用于内置能力。
+   * 普通能力不做隐式 slug 回退，避免回滚后执行错版本逻辑。
+   */
+  registerCompatibleExecutor(sourceSlug: string, executor: CapabilityExecutor): void {
+    this.compatibleExecutors.set(sourceSlug, executor)
+  }
+
+  unregisterCompatibleExecutor(sourceSlug: string): void {
+    this.compatibleExecutors.delete(sourceSlug)
+  }
+
   private resolveExecutor(capabilityId: string): CapabilityExecutor | undefined {
     const exact = this.executors.get(capabilityId)
     if (exact) return exact
     const parsed = parseCapabilityId(capabilityId)
-    return parsed ? this.executorSlugs.get(`${parsed.source}/${parsed.slug}`) : undefined
+    return parsed ? this.compatibleExecutors.get(`${parsed.source}/${parsed.slug}`) : undefined
   }
 
   /**
@@ -155,12 +162,21 @@ export class CapabilityInvoker {
     if (!pending) return { error: '审批请求不存在或已过期' }
     if (!allow) {
       this.approvals.delete(approvalId)
-      return {
+      const denied: CapabilityInvokeResult = {
         ok: false,
         errorCode: 'permission_denied',
         errorMessage: '用户拒绝了高风险操作',
-        durationMs: 0
+        durationMs: 0,
+        auditId: randomUUID()
       }
+      this.emitAudit(
+        pending.request,
+        denied,
+        denied.auditId!,
+        this.options.registry.resolve(pending.request.capabilityId) ?? undefined,
+        approvalId
+      )
+      return denied
     }
     // 批准前复核：能力仍 active、版本未变、实际参数哈希一致（防止换版/换参后复用一个旧批准）
     const current = this.options.registry.resolve(pending.request.capabilityId)
@@ -194,7 +210,7 @@ export class CapabilityInvoker {
     const view = this.options.registry.resolve(request.capabilityId)
     if (!view) return this.fail(request, 'capability_unavailable', '能力不存在或未启用', startedAt, auditId)
 
-    const gate = this.checkGates(view)
+    const gate = this.checkGates(view, request.input)
     if (gate) return this.fail(request, gate.code, gate.message, startedAt, auditId)
 
     // P0-B：去重/审批基于规范化后的“实际执行参数”，而不是原始 request.input
@@ -274,7 +290,7 @@ export class CapabilityInvoker {
     }
     // 获槽后复核：等待期间可能被取消、禁用、撤权或换版
     const current = this.options.registry.resolve(request.capabilityId)
-    const currentGate = current ? this.checkGates(current) : null
+    const currentGate = current ? this.checkGates(current, request.input) : null
     if (!current || current.state.status !== 'active' || currentGate) {
       const code = current ? (currentGate?.code ?? 'capability_unavailable') : 'capability_unavailable'
       return abandonBeforeExec(
@@ -368,13 +384,19 @@ export class CapabilityInvoker {
     return Promise.race([promise, aborted])
   }
 
-  private checkGates(view: CapabilityView): { code: CapabilityErrorCode; message: string } | null {
+  private checkGates(
+    view: CapabilityView,
+    input?: unknown
+  ): { code: CapabilityErrorCode; message: string } | null {
     if (view.state.status !== 'active') {
       return { code: 'capability_unavailable', message: '能力当前不可用' }
     }
     const descriptor = view.descriptor
+    const action = isRecord(input) && typeof input.action === 'string' ? input.action : null
+    const required =
+      (action && descriptor.permissionsByAction?.[action]) || descriptor.permissions
     const granted = new Set(view.state.grantedPermissions)
-    const missing = descriptor.permissions.filter((permission) => !granted.has(permission))
+    const missing = required.filter((permission) => !granted.has(permission))
     if (missing.length > 0) {
       return { code: 'permission_denied', message: `缺少权限：${missing.join(', ')}` }
     }

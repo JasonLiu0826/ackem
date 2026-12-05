@@ -142,7 +142,12 @@ export function classifyProbeHttpError(
   latencyMs = 0
 ): NativeProbeResult {
   const detail = text.slice(0, 300)
-  if (statusCode === 400) return { status: 'unsupported', latencyMs, error: detail }
+  if (statusCode === 400) {
+    // 只有明确“不支持该工具/参数”才标记 unsupported；其余 400 可能是请求形态问题
+    return /unsupported|not\s+support|invalid.*tool|tool.*not\s+(found|allowed|supported)|unknown.*tool/i.test(text)
+      ? { status: 'unsupported', latencyMs, error: detail }
+      : { status: 'unknown', latencyMs, error: `原生搜索请求被拒绝（HTTP 400）：${detail}` }
+  }
   if (statusCode === 401 || statusCode === 403) {
     return { status: 'unknown', latencyMs, error: `原生搜索鉴权失败（HTTP ${statusCode}）：${detail}` }
   }
@@ -186,19 +191,30 @@ export function hasStructuredSearchEvidence(value: unknown, depth = 0): boolean 
   }
   const record = value as Record<string, unknown>
   const type = typeof record.type === 'string' ? record.type.toLowerCase() : ''
-  if (
-    type.includes('web_search') ||
-    type.includes('search_result') ||
-    type === 'citations' ||
-    type === 'server_tool_use'
-  ) {
-    return true
+  if (type.includes('web_search') || type.includes('search_result')) return true
+  if (type.includes('server_tool_use')) {
+    const name = typeof record.name === 'string' ? record.name.toLowerCase() : ''
+    if (name.includes('web_search') || name.includes('search')) return true
   }
   for (const key of ['citations', 'annotations', 'search_results', 'web_search_results']) {
     const candidate = record[key]
-    if (Array.isArray(candidate) && candidate.length > 0) return true
+    if (!Array.isArray(candidate) || candidate.length === 0) continue
+    if (key === 'annotations') {
+      const hasUrl = candidate.some((item) => {
+        if (!isRecord(item)) return false
+        if (typeof item.url === 'string') return true
+        return isRecord(item.url_citation) && typeof item.url_citation.url === 'string'
+      })
+      if (hasUrl) return true
+      continue
+    }
+    return true
   }
   return Object.values(record).some((child) => hasStructuredSearchEvidence(child, depth + 1))
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
 
 export async function nativeSearch(

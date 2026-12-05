@@ -6,6 +6,7 @@ import type { UserTaskFrame } from '../../../../../../shared/taskFrame'
 import { buildSearchCandidateQueries } from './searchQueryResolver'
 import { buildAckemAwareSearchQueries } from '../../../../../paperCard/ackemProductIdentity'
 import { runIntentAwareWebSearch } from './searchWithIntent'
+import type { SearchInvocationContext } from './search'
 import { runSearchSynthesisChain } from './searchSynthesis'
 import { lastUserMessageFromContext } from '../knowledgeAnswer'
 import { publishExtensionTriggeredById } from '../../../../../extensionTriggerBus'
@@ -31,7 +32,8 @@ export async function runIntentAwareSearchPresentation(
     candidateQueries: string[]
     taskFrame?: UserTaskFrame
   },
-  onStatus?: (text: string) => void
+  onStatus?: (text: string) => void,
+  context?: SearchInvocationContext
 ): Promise<IntentAwarePresentationOutcome> {
   if (input.taskFrame?.delivery !== 'markdown_table') {
     publishExtensionTriggeredById(WEB_SEARCH_MANIFEST.id)
@@ -45,7 +47,8 @@ export async function runIntentAwareSearchPresentation(
   const outcome = await runIntentAwareWebSearch(
     settings,
     { userMessage: userMsg, candidateQueries: candidates },
-    onStatus
+    onStatus,
+    context
   )
 
   const displayQuery = outcome.query || outcome.intent.displayLabel || outcome.intent.searchQuery

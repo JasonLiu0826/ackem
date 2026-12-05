@@ -28,7 +28,19 @@ const STATUS_LABELS: Record<string, string> = {
  * 只负责展示与启停/回滚，不提供“新建能力”（创写属于 Work）。
  */
 export function CapabilitySettingsSection(): JSX.Element {
-  const { views, counts, scanErrors, loading, error, refresh, setStatus, rollback } = useCapabilities()
+  const {
+    views,
+    counts,
+    scanErrors,
+    approvals,
+    approvalResult,
+    loading,
+    error,
+    refresh,
+    setStatus,
+    rollback,
+    approve
+  } = useCapabilities()
 
   if (loading && views.length === 0) {
     return <div className="settings-callout">正在读取能力…</div>
@@ -47,6 +59,29 @@ export function CapabilitySettingsSection(): JSX.Element {
       </header>
 
       {error ? <div className="settings-callout-warn">{error}</div> : null}
+
+      {approvals.length > 0 ? (
+        <div className="settings-callout-warn">
+          <strong>待审批的高风险操作</strong>
+          <ul>
+            {approvals.map((item) => (
+              <li key={item.approvalId}>
+                <div>{item.summary || item.capabilityId}</div>
+                <div>
+                  <small>{item.capabilityId} · {item.capabilityVersion} · {new Date(item.expiresAt).toLocaleTimeString()}</small>
+                </div>
+                <button type="button" className="settings-btn" onClick={() => void approve(item.approvalId, true)}>
+                  允许一次
+                </button>
+                <button type="button" className="settings-btn" onClick={() => void approve(item.approvalId, false)}>
+                  拒绝
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {approvalResult ? <div className="settings-callout">{approvalResult}</div> : null}
 
       {scanErrors.length > 0 ? (
         <details className="settings-details">

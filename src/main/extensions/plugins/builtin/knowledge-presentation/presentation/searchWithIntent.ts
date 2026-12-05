@@ -2,7 +2,7 @@ import { chatContentText } from '../../../../../../shared/chatImages'
 // [searchWithIntent] — 意图澄清 → 网页搜索 → 结果相关性筛选
 
 import type { AppSettings } from '../../../../../settings'
-import { searchWebWithMeta, type SearchResult } from './search'
+import { searchWebWithMeta, type SearchInvocationContext, type SearchResult } from './search'
 import {
   rankSearchResultsByIntent,
   resolveSearchIntent,
@@ -28,7 +28,8 @@ export function lastUserMessageFromContext(
 export async function runIntentAwareWebSearch(
   settings: AppSettings,
   input: { userMessage: string; candidateQueries: string[] },
-  onStatus?: (text: string) => void
+  onStatus?: (text: string) => void,
+  context?: SearchInvocationContext
 ): Promise<IntentAwareSearchOutcome> {
   const userMessage = input.userMessage.trim()
   const candidates = input.candidateQueries
@@ -57,7 +58,7 @@ export async function runIntentAwareWebSearch(
   let rawResults: SearchResult[]
   let engine: string | undefined
   try {
-    const searched = await searchWebWithMeta(intent.searchQuery)
+    const searched = await searchWebWithMeta(intent.searchQuery, undefined, context)
     rawResults = searched.results
     engine = searched.engine
   } catch (e) {

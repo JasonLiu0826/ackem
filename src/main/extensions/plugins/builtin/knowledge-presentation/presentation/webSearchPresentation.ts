@@ -11,6 +11,7 @@ import { notifyUiChatBubble } from '../../../../../uiWindow'
 import { createLogger } from '../../../../../logger'
 import type { UserTaskFrame } from '../../../../../../shared/taskFrame'
 import { runIntentAwareSearchPresentation } from './intentAwareWebSearchPresentation'
+import type { SearchInvocationContext } from './search'
 
 const log = createLogger('web-search-presentation')
 
@@ -47,7 +48,8 @@ export async function runForcedWebSearchTurn(
   query: string,
   dataRoot: string,
   turnId?: string,
-  taskFrame?: UserTaskFrame
+  taskFrame?: UserTaskFrame,
+  context?: SearchInvocationContext
 ): Promise<void> {
   log.info('web_search 规则层强制触发', { query, turnId })
 
@@ -59,7 +61,8 @@ export async function runForcedWebSearchTurn(
       candidateQueries: [query, taskFrame?.searchQuery].filter((q): q is string => !!q?.trim()),
       taskFrame
     },
-    (text) => webContents.send('chat:status', text)
+    (text) => webContents.send('chat:status', text),
+    context ?? { turnId, userMessage: query, trigger: 'explicit' }
   )
 
   webContents.send('chat:replace', presented.companionReply)

@@ -76,11 +76,22 @@ export async function executeSkillToolCallDetailed(
   toolName: string,
   args: Record<string, unknown>,
   userMessage?: string,
-  context?: { turnId?: string; sessionId?: string }
+  context?: { turnId?: string; sessionId?: string; exposedToolNames?: string[] }
 ): Promise<SkillResult | null> {
   const coordinator = getExtensionsCoordinator()
   const registry = getCapabilityRegistry()
   const invoker = getCapabilityInvoker()
+
+  if (context?.exposedToolNames && !context.exposedToolNames.includes(toolName)) {
+    return {
+      ok: false,
+      output: '',
+      error: '该工具不在本轮工具清单中，已拒绝执行',
+      injectToContext: false,
+      events: [],
+      durationMs: 0
+    }
+  }
 
   // P0-A：统一按 toolName 解析任意状态；卡片存在但非 active 必须拒绝，禁止回退旧执行
   if (coordinator && registry && context?.turnId) {
@@ -183,7 +194,7 @@ export async function executeSkillToolCall(
   toolName: string,
   args: Record<string, unknown>,
   userMessage?: string,
-  context?: { turnId?: string; sessionId?: string }
+  context?: { turnId?: string; sessionId?: string; exposedToolNames?: string[] }
 ): Promise<string | null> {
   const result = await executeSkillToolCallDetailed(toolName, args, userMessage, context)
   if (!result) return null

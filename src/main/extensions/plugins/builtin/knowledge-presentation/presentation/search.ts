@@ -1,4 +1,6 @@
 import { runSharedWebSearch } from '../../../../../ackemcode/webSearch'
+import { randomUUID } from 'node:crypto'
+import { getCapabilityInvoker, getCapabilityRegistry } from '../../../../../capabilities/runtime'
 // [search] — L5 联网搜索实现
 // 与 AckemCode 共用 web_search 服务商和配置，不再解析搜索引擎 HTML。
 
@@ -24,10 +26,53 @@ function extractDomain(url: string): string {
 
 export type SearchEngineId = string
 export type SearchWebOutcome = { results: SearchResult[]; engine: SearchEngineId }
-export async function searchWeb(query: string): Promise<SearchResult[]> { return (await searchWebWithMeta(query)).results }
-export async function searchWebWithMeta(query: string, filters?: { allowed_domains?: string[]; blocked_domains?: string[] }): Promise<SearchWebOutcome> {
+
+export interface SearchInvocationContext {
+  turnId?: string
+  sessionId?: string
+  userMessage?: string
+  signal?: AbortSignal
+  trigger?: 'tool_call' | 'explicit' | 'keyword'
+}
+
+export async function searchWeb(query: string, context?: SearchInvocationContext): Promise<SearchResult[]> {
+  return (await searchWebWithMeta(query, undefined, context)).results
+}
+
+/**
+ * 搜索统一入口：优先走 Capability Invoker（审计/权限/去重/取消），
+ * 只有能力层尚未启动时才回退旧实现。真实 web_search / forced / 展示链都汇到这里。
+ */
+export async function searchWebWithMeta(
+  query: string,
+  filters?: { allowed_domains?: string[]; blocked_domains?: string[] },
+  context?: SearchInvocationContext
+): Promise<SearchWebOutcome> {
   const q = query.trim()
   if (!q) return { results: [], engine: 'web-search' }
+  const invoker = getCapabilityInvoker()
+  const registry = getCapabilityRegistry()
+  if (registry && !invoker) throw new Error('能力层尚未就绪，搜索已拒绝')
+  if (invoker) {
+    const triggerType = context?.trigger ?? 'tool_call'
+    const result = await invoker.invoke({
+      capabilityId: 'builtin/search@1.0.0',
+      input: { query: q, ...filters },
+      trigger: { type: triggerType, detail: 'web_search' },
+      turnId: context?.turnId ?? `search:${randomUUID()}`,
+      sessionId: context?.sessionId ?? 'default',
+      userMessage: context?.userMessage,
+      signal: context?.signal
+    })
+    if (!result.ok) throw new Error(result.errorMessage ?? result.errorCode ?? '搜索失败')
+    const results = (result.sources ?? []).map((source) => ({
+      title: source.title,
+      url: source.url,
+      snippet: source.snippet ?? ''
+    }))
+    const provider = (result.data as { provider?: string } | undefined)?.provider
+    return { results, engine: provider ?? 'capability' }
+  }
   const searched = await runSharedWebSearch({ query: q, ...filters })
   if (!searched.ok) throw new Error(searched.output)
   return { results: (searched.hits ?? []).map(hit => ({ title: hit.title, url: hit.url, snippet: hit.snippet ?? '' })), engine: searched.provider ?? 'web-search' }

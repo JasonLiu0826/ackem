@@ -11,6 +11,7 @@ import { recallMemoryFacts, rememberMemoryFact } from './adapters/legacyMemory'
 import { CapabilityRegistry } from './registry'
 import { broadcastToRenderers } from '../rendererBroadcast'
 import { CapabilityInvoker } from './invoker'
+import type { CapabilityExecutor } from './invoker/types'
 import { appendCapabilityAudit } from './audit'
 
 let currentRegistry: CapabilityRegistry | null = null
@@ -39,14 +40,12 @@ export function setCapabilityInvoker(invoker: CapabilityInvoker | null): void {
  */
 export function isCapabilityExecutionAllowed(extensionId: string): boolean {
   const registry = currentRegistry
-  if (!registry) return true
-  for (const view of registry.list()) {
-    const runtime = view.descriptor.runtime
-    if (runtime?.legacyId === extensionId || runtime?.legacyIds?.includes(extensionId)) {
-      return view.state.status === 'active'
-    }
-  }
-  return true
+  // P0：注册表未就绪时 fail-closed，后台/旧入口不得默认放行
+  if (!registry) return false
+  const result = registry.lookup(extensionId)
+  if (result.kind === 'ambiguous') return false
+  if (result.kind === 'missing') return true
+  return result.view.state.status === 'active'
 }
 
 export interface LegacySkillExecutionInput {
@@ -110,7 +109,7 @@ export async function bootCapabilityRegistry(input: {
     for (const view of registry.list()) {
       if (view.descriptor.kind !== 'tool' && view.descriptor.kind !== 'prompt' && view.descriptor.kind !== 'hook') continue
       if (view.descriptor.id === 'builtin/search@1.0.0') {
-        invoker.registerExecutor(view.descriptor.id, async ({ request }) => {
+        const searchExecutor: CapabilityExecutor = async ({ request }) => {
           const result = await executeSearchCapability({
             dataRoot: input.dataRoot,
             args: isRecord(request.input) ? request.input : {},
@@ -120,13 +119,15 @@ export async function bootCapabilityRegistry(input: {
             signal: request.signal
           })
           if (!result.ok) throw new Error(result.error ?? '搜索失败')
-          return { output: result.output, data: result.data }
-        })
+          return { output: result.output, data: result.data, sources: result.sources }
+        }
+        invoker.registerExecutor(view.descriptor.id, searchExecutor)
+        invoker.registerCompatibleExecutor('builtin/search', searchExecutor)
         continue
       }
       if (view.descriptor.id === 'builtin/schedule@1.0.0') {
         // 统一日程服务：与旧 light-schedule skill 共用同一份 storage
-        invoker.registerExecutor(view.descriptor.id, async ({ request }) => {
+        const scheduleExecutor: CapabilityExecutor = async ({ request }) => {
           const result = executeScheduleAction({
             dataRoot: input.dataRoot,
             args: isRecord(request.input) ? request.input : {},
@@ -134,11 +135,13 @@ export async function bootCapabilityRegistry(input: {
           })
           if (!result.ok) throw new Error(result.error ?? '日程操作失败')
           return { output: result.output, data: result.data }
-        })
+        }
+        invoker.registerExecutor(view.descriptor.id, scheduleExecutor)
+        invoker.registerCompatibleExecutor('builtin/schedule', scheduleExecutor)
         continue
       }
       if (view.descriptor.id === 'builtin/memory@1.0.0') {
-        invoker.registerExecutor(view.descriptor.id, async ({ request }) => {
+        const memoryExecutor: CapabilityExecutor = async ({ request }) => {
           const result = executeMemoryAction(
             {
               remember: (content) => rememberMemoryFact(input.dataRoot, content),
@@ -148,7 +151,9 @@ export async function bootCapabilityRegistry(input: {
           )
           if (!result.ok) throw new Error(result.error ?? '记忆操作失败')
           return { output: result.output, data: result.data }
-        })
+        }
+        invoker.registerExecutor(view.descriptor.id, memoryExecutor)
+        invoker.registerCompatibleExecutor('builtin/memory', memoryExecutor)
         continue
       }
       if (view.descriptor.kind === 'hook') {

@@ -135,7 +135,9 @@ export class CapabilityRegistry {
     for (const entry of this.entries.values()) {
       if (entry.descriptor.source === 'builtin') continue
       if (entry.state.status !== 'active') continue
-      const stamp = entry.state.lastUsedAt ?? entry.state.installedAt
+      // P2：只依据真实使用记录；缺少 lastUsedAt 的旧数据先观察，不用 installedAt 误挂
+      const stamp = entry.state.lastUsedAt
+      if (!stamp) continue
       const time = Date.parse(stamp)
       if (!Number.isFinite(time) || time > cutoff) continue
       entry.state.status = 'suspended'

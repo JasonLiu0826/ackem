@@ -33,6 +33,9 @@ export async function executeOpenAiToolBatch(args: {
   sessionId: string
   /** 当前轮次 id：用于 Invoker 单轮去重与审计 */
   turnId?: string
+  signal?: AbortSignal
+  /** 本轮实际发送给模型的工具白名单；执行端以此为准，拒绝未提供/已抑制的工具 */
+  exposedToolNames?: string[]
   allMsgs: Array<{ role: string; content: unknown }>
   userMsg: string
   userTaskFrame?: UserTaskFrame
@@ -45,8 +48,10 @@ export async function executeOpenAiToolBatch(args: {
   let webSearchCompanionReply: string | null = null
 
   const webSearchQueries: string[] = []
+  const webSearchOffered =
+    !args.exposedToolNames || args.exposedToolNames.includes('web_search')
   for (const [, tc] of args.sorted) {
-    if (tc.name !== 'web_search') continue
+    if (!webSearchOffered || tc.name !== 'web_search') continue
     try {
       const parsed = JSON.parse(tc.arguments || '{}') as { query?: string }
       const q = typeof parsed.query === 'string' ? parsed.query.trim() : ''
@@ -64,7 +69,15 @@ export async function executeOpenAiToolBatch(args: {
       args.allMsgs,
       args.userMsg,
       webSearchQueries,
-      args.userTaskFrame
+      args.userTaskFrame,
+      undefined,
+      {
+        turnId: args.turnId,
+        sessionId: args.sessionId,
+        userMessage: args.userMsg,
+        signal: args.signal,
+        trigger: 'tool_call'
+      }
     )
     if (merged) {
       webSearchMerged = true
@@ -136,6 +149,11 @@ export async function executeOpenAiToolBatch(args: {
         writes.push('SKIP extract_facts: invalid JSON')
       }
     } else if (tc.name && isSkillToolName(tc.name)) {
+      if (args.exposedToolNames && !args.exposedToolNames.includes(tc.name)) {
+        toolResults.push({ name: tc.name, content: '该工具不在本轮工具清单中，已拒绝执行' })
+        writes.push(`SKIP ${tc.name}: not exposed this turn`)
+        continue
+      }
       try {
         const parsed = JSON.parse(tc.arguments || '{}') as Record<string, unknown>
         if (tc.name === 'web_search') {
@@ -151,7 +169,14 @@ export async function executeOpenAiToolBatch(args: {
               ),
               taskFrame: args.userTaskFrame
             },
-            (text) => args.webContents.send('chat:status', text)
+            (text) => args.webContents.send('chat:status', text),
+            {
+              turnId: args.turnId,
+              sessionId: args.sessionId,
+              userMessage: args.userMsg,
+              signal: args.signal,
+              trigger: 'tool_call'
+            }
           )
           webSearchCompanionReply = presented.companionReply
           toolResults.push({
@@ -163,7 +188,8 @@ export async function executeOpenAiToolBatch(args: {
           args.webContents.send('chat:status', skillToolActivityLabel(tc.name))
           const content = await executeSkillToolCall(tc.name, parsed, args.userMsg, {
             turnId: args.turnId,
-            sessionId: args.sessionId
+            sessionId: args.sessionId,
+            exposedToolNames: args.exposedToolNames
           })
           toolResults.push({
             name: tc.name,

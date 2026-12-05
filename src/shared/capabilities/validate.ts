@@ -81,6 +81,22 @@ export function validateCapabilityDescriptor(value: unknown): CapabilityValidati
     if (new Set(value.permissions).size !== value.permissions.length) push('permissions', 'permissions 不能重复')
   }
 
+  // 按动作细分的权限
+  if (value.permissionsByAction !== undefined) {
+    if (!isRecord(value.permissionsByAction)) {
+      push('permissionsByAction', 'permissionsByAction 必须是对象')
+    } else {
+      for (const [action, actionPermissions] of Object.entries(value.permissionsByAction)) {
+        if (!Array.isArray(actionPermissions)) {
+          push(`permissionsByAction.${action}`, '必须是权限数组')
+          continue
+        }
+        const invalid = actionPermissions.filter((p) => !isEnumMember(p, CAPABILITY_PERMISSIONS))
+        if (invalid.length > 0) push(`permissionsByAction.${action}`, `未知权限：${invalid.join(', ')}`)
+      }
+    }
+  }
+
   // 限制
   if (!isRecord(value.limits)) {
     push('limits', 'limits 必须是对象')
@@ -190,6 +206,9 @@ export function validateCapabilityDescriptor(value: unknown): CapabilityValidati
       maxOutputChars: (value.limits as Record<string, unknown>).maxOutputChars as number | undefined
     },
     risk: value.risk as CapabilityDescriptor['risk'],
+    permissionsByAction: isRecord(value.permissionsByAction)
+      ? (value.permissionsByAction as CapabilityDescriptor['permissionsByAction'])
+      : undefined,
     restrictedCategory: value.risk === 'restricted' ? (value.restrictedCategory as CapabilityDescriptor['restrictedCategory']) : undefined,
     exposeToModel: Boolean(value.exposeToModel),
     invocation: {

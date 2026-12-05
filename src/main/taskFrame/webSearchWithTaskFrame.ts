@@ -4,6 +4,7 @@ import type { WebContents } from 'electron'
 import type { AppSettings } from '../settings'
 import type { UserTaskFrame } from '../../shared/taskFrame'
 import { runIntentAwareSearchPresentation } from '../extensions/plugins/builtin/knowledge-presentation/presentation/intentAwareWebSearchPresentation'
+import type { SearchInvocationContext } from '../extensions/plugins/builtin/knowledge-presentation/presentation/search'
 import { planWebSearchExecution } from './mergeWebSearch'
 
 export type WebSearchTurnOutcome = {
@@ -22,7 +23,8 @@ export async function runWebSearchWithTaskFrame(
   _userMsg: string,
   toolCallQueries: string[],
   taskFrame: UserTaskFrame | undefined,
-  onStatus?: (text: string) => void
+  onStatus?: (text: string) => void,
+  context?: SearchInvocationContext
 ): Promise<WebSearchTurnOutcome | null> {
   const plan = planWebSearchExecution(taskFrame, toolCallQueries)
   if (!plan) return null
@@ -35,7 +37,8 @@ export async function runWebSearchWithTaskFrame(
       candidateQueries: plan.candidateQueries,
       taskFrame
     },
-    onStatus ?? ((text) => webContents.send('chat:status', text))
+    onStatus ?? ((text) => webContents.send('chat:status', text)),
+    context
   )
 
   return {

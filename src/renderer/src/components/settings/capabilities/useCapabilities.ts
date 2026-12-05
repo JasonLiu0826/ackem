@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { CapabilityView } from '../../../../../shared/capabilities'
+import type { ApprovalRequest, CapabilityView } from '../../../../../shared/capabilities'
 
-export type CapabilityCounts = { domains: Record<string, number>; exposedTools: number }
+export type CapabilityCounts = { domains: Record<string, number>; exposedTools: number; exceeded?: string[] }
 
 /**
  * 设置·能力页的数据源：
@@ -15,17 +15,21 @@ export function useCapabilities() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [scanErrors, setScanErrors] = useState<Array<{ path: string; issues: string[] }>>([])
+  const [approvals, setApprovals] = useState<ApprovalRequest[]>([])
+  const [approvalResult, setApprovalResult] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
     try {
-      const [list, nextCounts, nextScanErrors] = await Promise.all([
+      const [list, nextCounts, nextScanErrors, nextApprovals] = await Promise.all([
         window.ackem.capabilities.list(),
         window.ackem.capabilities.counts(),
-        window.ackem.capabilities.errors()
+        window.ackem.capabilities.errors(),
+        window.ackem.capabilities.approvals()
       ])
       setViews(list)
       setCounts(nextCounts)
       setScanErrors(nextScanErrors)
+      setApprovals(nextApprovals)
       setError(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -40,7 +44,13 @@ export function useCapabilities() {
       setViews(next)
       void window.ackem.capabilities.counts().then(setCounts).catch(() => {})
     })
-    return off
+    const timer = window.setInterval(() => {
+      void window.ackem.capabilities.approvals().then(setApprovals).catch(() => {})
+    }, 3000)
+    return () => {
+      off()
+      window.clearInterval(timer)
+    }
   }, [refresh])
 
   const setStatus = useCallback(
@@ -69,5 +79,26 @@ export function useCapabilities() {
     [refresh]
   )
 
-  return { views, counts, scanErrors, loading, error, refresh, setStatus, rollback }
+  return {
+    views,
+    counts,
+    scanErrors,
+    approvals,
+    approvalResult,
+    loading,
+    error,
+    refresh,
+    setStatus,
+    rollback,
+    approve: async (approvalId: string, allow: boolean) => {
+      const result = await window.ackem.capabilities.approve(approvalId, allow)
+      if (!result.ok) {
+        setApprovalResult(result.error ?? '审批失败')
+      } else if (result.result) {
+        setApprovalResult(result.result.ok ? `已执行：${result.result.output ?? ''}` : `未执行：${result.result.errorMessage ?? result.result.errorCode ?? ''}`)
+      }
+      await refresh()
+      return result.ok
+    }
+  }
 }

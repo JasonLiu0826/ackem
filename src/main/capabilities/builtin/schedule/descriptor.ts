@@ -42,6 +42,13 @@ export const SCHEDULE_CAPABILITY_DESCRIPTOR: CapabilityDescriptor = {
   },
   output: { format: 'json' },
   permissions: ['readonly', 'data_write'],
+  permissionsByAction: {
+    list: ['readonly'],
+    reminders: ['readonly'],
+    add: ['data_write'],
+    remove: ['data_write'],
+    'set-reminder': ['data_write']
+  },
   limits: { timeoutMs: 5000 },
   risk: 'normal',
   exposeToModel: false,

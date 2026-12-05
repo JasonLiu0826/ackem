@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto'
 import type { ExtensionsCoordinator } from '../extensions/coordinator'
 import type { EngineSnapshot } from '../extensions/protocols'
 import { executeDispatchedExtension } from '../extensions/dispatch/dispatchExecutor'
+import { getCapabilityInvoker, getCapabilityRegistry } from '../capabilities/runtime'
 import { isWeatherQuery } from '../extensions/skills/builtin/tool/weather-sense/weatherIntent'
 import { preExecuteWeatherQuery } from '../extensions/skills/builtin/tool/weather-sense/weatherPreExecute'
 import { abortCodeSession, createCodeSession, enqueueCodeFollow, startChatStream } from '../ackemcode/client'
@@ -252,7 +253,42 @@ async function performPlugin(
 ): Promise<PluginPerform> {
   const plan = input.plan
   const extensionId = plan.extensionId!
+
+  // 所有 plugin 路径（天气/计时器/通用 dispatch）统一先过能力状态门控
+  const capabilityRegistry = getCapabilityRegistry()
+  if (capabilityRegistry) {
+    const resolution = capabilityRegistry.resolveForExecution(extensionId)
+    if (resolution.kind === 'inactive' || resolution.kind === 'ambiguous') {
+      return afterPluginWrite(
+        recordPlugin(port, run, 'failed', '能力不可用', 2, 'capability_unavailable'),
+        '插件未执行',
+        '能力当前不可用'
+      )
+    }
+  }
+
   if (isWeatherQuery(input.userText) && /weather/i.test(extensionId) && input.coordinator) {
+    const invoker = getCapabilityInvoker()
+    const resolution = capabilityRegistry?.resolveForExecution(extensionId)
+    if (invoker && resolution?.kind === 'active' && resolution.via !== 'legacy-secondary') {
+      const result = await invoker.invoke({
+        capabilityId: resolution.view.descriptor.id,
+        input: { query: input.userText },
+        trigger: { type: 'tool_call', detail: 'weather' },
+        turnId: input.turnId ?? `weather:${input.chatSessionId}:${Date.now()}`,
+        sessionId: input.chatSessionId,
+        userMessage: input.userText
+      })
+      if (!result.ok) {
+        return afterPluginWrite(
+          recordPlugin(port, run, 'failed', result.errorMessage ?? 'weather failed', 2, 'capability_failed'),
+          '插件已执行',
+          result.errorMessage ?? '天气查询失败'
+        )
+      }
+      notes.push(result.output ?? '')
+      return afterPluginWrite(recordPlugin(port, run, 'succeeded', result.output ?? '', 2), '插件已执行')
+    }
     try {
       const pre = await preExecuteWeatherQuery(input.coordinator, input.userText)
       if (pre?.ok) {
@@ -271,6 +307,17 @@ async function performPlugin(
     params: plan.params
   })
   if (runtime.receipt.kind === 'timer_start') {
+    // 计时器能力同样受状态门控（顶部已检查；这里再确认一次，避免 runtime 启动前状态变化）
+    if (capabilityRegistry) {
+      const resolution = capabilityRegistry.resolveForExecution(extensionId)
+      if (resolution.kind === 'inactive' || resolution.kind === 'ambiguous') {
+        return afterPluginWrite(
+          recordPlugin(port, run, 'failed', '能力不可用', 2, 'capability_unavailable'),
+          '计时未开始',
+          '能力当前不可用'
+        )
+      }
+    }
     if (!runtime.ok) {
       const note = runtime.note ?? '计时未开始'
       return afterPluginWrite(recordPlugin(port, run, 'failed', note, 2, 'timer_start_failed'), '计时未能开始', note)

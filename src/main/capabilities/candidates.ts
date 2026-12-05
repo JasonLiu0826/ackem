@@ -70,9 +70,22 @@ export class CapabilityCandidateStore {
     if (!existsSync(this.path)) return []
     try {
       const parsed: unknown = JSON.parse(readFileSync(this.path, 'utf8'))
-      return Array.isArray(parsed) ? (parsed as CapabilityIdea[]) : []
-    } catch {
+      if (Array.isArray(parsed)) return parsed as CapabilityIdea[]
+      this.quarantineCorrupt()
       return []
+    } catch {
+      this.quarantineCorrupt()
+      return []
+    }
+  }
+
+  /** 损坏文件不覆盖：改名为 .corrupt-<timestamp>.json 保留证据，避免下次 add 覆盖历史。 */
+  private quarantineCorrupt(): void {
+    try {
+      const target = `${this.path}.corrupt-${Date.now()}.json`
+      renameSync(this.path, target)
+    } catch {
+      /* ignore */
     }
   }
 

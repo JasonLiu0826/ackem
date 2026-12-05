@@ -24,6 +24,22 @@ const DEFAULT_ADAPTERS: SearchAdapters = {
   external: externalSearch
 }
 
+/** 同一连接同一时间只允许一个探测，避免并行 unknown 请求重复打模型接口。 */
+const probeInFlight = new Map<string, Promise<NativeProbeResult>>()
+
+function probeOnce(connection: NativeSearchConnection, adapters: SearchAdapters): Promise<NativeProbeResult> {
+  const key = `${connection.baseUrl}|${connection.model}`
+  const existing = probeInFlight.get(key)
+  if (existing) return existing
+  const promise = adapters
+    .probe(connection)
+    .finally(() => {
+      probeInFlight.delete(key)
+    })
+  probeInFlight.set(key, promise)
+  return promise
+}
+
 /**
  * 搜索多后端选择：
  *   supported 且健康 → 原生
@@ -49,8 +65,7 @@ export async function runSearchWithProviders(input: {
 
   // 首次未知：探测放到后台，本次请求先走外部搜索，避免让用户多等一次探测。
   if (connection && status === 'unknown') {
-    void adapters
-      .probe(connection)
+    void probeOnce(connection, adapters)
       .then((probe) => {
         if (probe.status !== 'unknown') {
           input.store.record(connection, probe.status, { latencyMs: probe.latencyMs, error: probe.error })
@@ -70,6 +85,8 @@ export async function runSearchWithProviders(input: {
       input.store.markDegraded(connection, '原生搜索未返回带来源的结果')
       status = 'degraded'
     } catch (error) {
+      // 用户取消不应被记为“原生搜索降级”
+      if (input.signal?.aborted) throw error
       input.store.markDegraded(connection, error instanceof Error ? error.message : String(error))
       status = 'degraded'
     }

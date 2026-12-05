@@ -245,7 +245,14 @@ async function streamChatCompletionCore(
         forcedWebSearchQuery,
         dataRoot,
         turnIdEarly,
-        userTaskFrame
+        userTaskFrame,
+        {
+          turnId: turnIdEarly,
+          sessionId: typeof body.sessionId === 'string' ? body.sessionId : 'default',
+          userMessage: lastUserMessageFromContext(allMsgsEarly),
+          signal: externalSignal,
+          trigger: 'explicit'
+        }
       )
     } catch (e) {
       if (!externalSignal?.aborted) webContents.send('chat:error', e instanceof Error ? e.message : String(e))
@@ -420,6 +427,8 @@ async function streamChatCompletionCore(
     else {
       const batch = await executeOpenAiToolBatch({
         sorted, settings, dataRoot, webContents, sessionId: chatSessionId, turnId: turnIdLoop,
+        signal: externalSignal,
+        exposedToolNames: toolNames({ settings, suppressedToolNames }),
         allMsgs: allMsgsEarly, userMsg, userTaskFrame, actionCtx
       })
       allToolResults.push(...batch.toolResults)
