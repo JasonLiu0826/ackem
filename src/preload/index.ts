@@ -1,4 +1,4 @@
-import { modelDisplayMessage } from '../shared/models/errorMessage'
+﻿import { modelDisplayMessage } from '../shared/models/errorMessage'
 import type { ThemeSettings, ThemeSnapshot } from '../shared/uiTheme'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { AppSettings, PresetGender } from '../shared/types'
@@ -25,26 +25,26 @@ export type BuildContextResult = {
   knowledgeTopic?: string
   suggestedSearchQuery?: string
   forcedWebSearchQuery?: string
-  /** L0.5 计划书主题（Markdown 纸面卡） */
+  /** L0.5 璁″垝涔︿富棰橈紙Markdown 绾搁潰鍗★級 */
   planDocumentTopic?: string
-  /** L0 用户任务框（交付形态 / 合并搜索策略） */
+  /** L0 鐢ㄦ埛浠诲姟妗嗭紙浜や粯褰㈡€?/ 鍚堝苟鎼滅储绛栫暐锛?*/
   userTaskFrame?: UserTaskFrame
-  /** P0-1：Create/invoke 未路由，禁止扩展类假承诺 */
+  /** P0-1锛欳reate/invoke 鏈矾鐢憋紝绂佹鎵╁睍绫诲亣鎵胯 */
   dispatchBypassed?: boolean
-  /** 本轮已触发的扩展（auto_invoke 或用户确认启用） */
+  /** 鏈疆宸茶Е鍙戠殑鎵╁睍锛坅uto_invoke 鎴栫敤鎴风‘璁ゅ惎鐢級 */
   dispatchTriggered?: {
     extensionId: string
     extensionName: string
     kind: 'skill' | 'plugin' | 'gamemode'
   }
-  /** 本轮已由路由派发执行过的工具名：chat 请求不再提供这些工具，避免双触发 */
+  /** 鏈疆宸茬敱璺敱娲惧彂鎵ц杩囩殑宸ュ叿鍚嶏細chat 璇锋眰涓嶅啀鎻愪緵杩欎簺宸ュ叿锛岄伩鍏嶅弻瑙﹀彂 */
   suppressedToolNames?: string[]
   useWaveChat?: boolean
   wavePlan?: WavePlan
   waveContext?: Record<string, unknown>
   sessionId?: string
 
-  /** 阶段 1「判决可见」: 本轮路由判决的人话解释（账本读回，缺判决为 null）。 */
+  /** 闃舵 1銆屽垽鍐冲彲瑙併€? 鏈疆璺敱鍒ゅ喅鐨勪汉璇濊В閲婏紙璐︽湰璇诲洖锛岀己鍒ゅ喅涓?null锛夈€?*/
   routeExplain?: {
     found: boolean
     finalChannel?: 'chat' | 'plugin' | 'work'
@@ -603,27 +603,27 @@ contextBridge.exposeInMainWorld('ackem', {
     ipcRenderer.removeAllListeners('companionSkin:changed')
     ipcRenderer.on('companionSkin:changed', () => fn())
   },
-  /** @deprecated 使用 ext.gamemode.minecraft */
+  /** @deprecated 浣跨敤 ext.gamemode.minecraft */
   mcReact: gamemodeMinecraft.react,
-  /** @deprecated 使用 ext.gamemode.minecraft */
+  /** @deprecated 浣跨敤 ext.gamemode.minecraft */
   mcParseLog: gamemodeMinecraft.parseLog,
-  /** @deprecated 使用 ext.gamemode.minecraft */
+  /** @deprecated 浣跨敤 ext.gamemode.minecraft */
   mcStatus: gamemodeMinecraft.getWsStatus,
-  /** @deprecated 使用 ext.gamemode.minecraft */
+  /** @deprecated 浣跨敤 ext.gamemode.minecraft */
   mcSetEngineState: gamemodeMinecraft.syncEngineState,
-  /** @deprecated 使用 ext.gamemode.minecraft */
+  /** @deprecated 浣跨敤 ext.gamemode.minecraft */
   mcBotStart: gamemodeMinecraft.botStart,
-  /** @deprecated 使用 ext.gamemode.minecraft */
+  /** @deprecated 浣跨敤 ext.gamemode.minecraft */
   mcBotStop: gamemodeMinecraft.botStop,
-  /** @deprecated 使用 ext.gamemode.minecraft */
+  /** @deprecated 浣跨敤 ext.gamemode.minecraft */
   mcBotStatus: gamemodeMinecraft.botStatus,
-  /** @deprecated 使用 ext.gamemode.minecraft */
+  /** @deprecated 浣跨敤 ext.gamemode.minecraft */
   mcBotDebug: gamemodeMinecraft.botDebug,
-  /** @deprecated 使用 ext.gamemode.minecraft */
+  /** @deprecated 浣跨敤 ext.gamemode.minecraft */
   mcLogStart: gamemodeMinecraft.logStart,
-  /** @deprecated 使用 ext.gamemode.minecraft */
+  /** @deprecated 浣跨敤 ext.gamemode.minecraft */
   mcLogStop: gamemodeMinecraft.logStop,
-  /** @deprecated 使用 ext.gamemode.minecraft */
+  /** @deprecated 浣跨敤 ext.gamemode.minecraft */
   mcLogStatus: gamemodeMinecraft.logStatus,
   sessionList: () => ipcRenderer.invoke('session:list'),
   sessionCreate: (name: string) => ipcRenderer.invoke('session:create', name),
@@ -665,7 +665,7 @@ contextBridge.exposeInMainWorld('ackem', {
     ipcRenderer.removeAllListeners('chat:chunk')
     ipcRenderer.on('chat:chunk', (_e, s: string) => fn(s))
   },
-  /** 思考模型 reasoning_content 单独通道 (折叠灰度显示, 不进正文气泡)。 */
+  /** 鎬濊€冩ā鍨?reasoning_content 鍗曠嫭閫氶亾 (鎶樺彔鐏板害鏄剧ず, 涓嶈繘姝ｆ枃姘旀场)銆?*/
   onChatReasoning: (fn: (s: string) => void) => {
     ipcRenderer.removeAllListeners('chat:reasoning')
     ipcRenderer.on('chat:reasoning', (_e, s: string) => fn(s))
@@ -744,7 +744,7 @@ contextBridge.exposeInMainWorld('ackem', {
     ipcRenderer.removeAllListeners('dispatch:proactive')
     ipcRenderer.on('dispatch:proactive', (_e, payload) => fn(payload))
   },
-  /** @deprecated 使用 ext.gamemode.onEvent('minecraft', ...) */
+  /** @deprecated 浣跨敤 ext.gamemode.onEvent('minecraft', ...) */
   onMcEvent: (fn: (payload: { event: unknown; reaction: unknown }) => void) => {
     ipcRenderer.removeAllListeners('mc:event')
     ipcRenderer.on('mc:event', (_e, payload) => fn(payload))
@@ -1057,7 +1057,7 @@ contextBridge.exposeInMainWorld('ackem', {
     ipcRenderer.on('qq:status-changed', (_e, payload) => fn(payload))
     return () => ipcRenderer.removeAllListeners('qq:status-changed')
   },
-  // ── QQ 空间（说说）──
+  // 鈹€鈹€ QQ 绌洪棿锛堣璇达級鈹€鈹€
   qzoneGetStatus: () => ipcRenderer.invoke('qzone:getStatus'),
   qzoneProbe: () => ipcRenderer.invoke('qzone:probe'),
   qzoneGenerateDraft: (style?: string) => ipcRenderer.invoke('qzone:generateDraft', style),
@@ -1090,6 +1090,28 @@ contextBridge.exposeInMainWorld('ackem', {
       version: string
     ): Promise<{ ok: boolean; view?: import('../shared/capabilities').CapabilityView; error?: string }> =>
       ipcRenderer.invoke('capabilities:rollback', { id, version }),
+    grantPermissions: (
+      id: string,
+      permissions: import('../shared/capabilities').CapabilityPermission[]
+    ): Promise<{ ok: boolean; view?: import('../shared/capabilities').CapabilityView; error?: string }> =>
+      ipcRenderer.invoke('capabilities:grant-permissions', { id, permissions }),
+    revokePermissions: (
+      id: string,
+      permissions: import('../shared/capabilities').CapabilityPermission[]
+    ): Promise<{ ok: boolean; view?: import('../shared/capabilities').CapabilityView; error?: string }> =>
+      ipcRenderer.invoke('capabilities:revoke-permissions', { id, permissions }),
+    setAutoAllow: (
+      id: string,
+      autoAllow: boolean
+    ): Promise<{ ok: boolean; view?: import('../shared/capabilities').CapabilityView; error?: string }> =>
+      ipcRenderer.invoke('capabilities:set-auto-allow', { id, autoAllow }),
+    approvals: (): Promise<import('../shared/capabilities').ApprovalRequest[]> =>
+      ipcRenderer.invoke('capabilities:approvals'),
+    approve: (
+      approvalId: string,
+      allow: boolean
+    ): Promise<{ ok: boolean; result?: import('../shared/capabilities').CapabilityInvokeResult; error?: string }> =>
+      ipcRenderer.invoke('capabilities:approve', { approvalId, allow }),
     onChanged: (fn: (views: import('../shared/capabilities').CapabilityView[]) => void) => {
       const listener = (_event: Electron.IpcRendererEvent, views: import('../shared/capabilities').CapabilityView[]) => fn(views)
       ipcRenderer.on('capabilities:changed', listener)
@@ -1103,3 +1125,4 @@ contextBridge.exposeInMainWorld('ackem', {
   },
 
 })
+

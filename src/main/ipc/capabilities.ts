@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron'
-import type { CapabilityView } from '../../shared/capabilities'
-import { getCapabilityRegistry } from '../capabilities/runtime'
+import type { CapabilityPermission, CapabilityView } from '../../shared/capabilities'
+import { getCapabilityInvoker, getCapabilityRegistry } from '../capabilities/runtime'
 
 type SetStatusInput = { id: string; status: 'active' | 'suspended' | 'disabled' }
 
@@ -44,4 +44,58 @@ export function registerCapabilityIpc(): void {
     if ('error' in result) return { ok: false, error: result.error }
     return { ok: true, view: result }
   })
+
+  ipcMain.handle(
+    'capabilities:grant-permissions',
+    async (_event, input: { id: string; permissions: CapabilityPermission[] }) => {
+      const registry = getCapabilityRegistry()
+      if (!registry) return { ok: false, error: '能力注册表尚未就绪' }
+      const result = await registry.grantPermissions(
+        String(input?.id ?? ''),
+        Array.isArray(input?.permissions) ? input.permissions : []
+      )
+      if ('error' in result) return { ok: false, error: result.error }
+      return { ok: true, view: result }
+    }
+  )
+
+  ipcMain.handle(
+    'capabilities:revoke-permissions',
+    async (_event, input: { id: string; permissions: CapabilityPermission[] }) => {
+      const registry = getCapabilityRegistry()
+      if (!registry) return { ok: false, error: '能力注册表尚未就绪' }
+      const result = await registry.revokePermissions(
+        String(input?.id ?? ''),
+        Array.isArray(input?.permissions) ? input.permissions : []
+      )
+      if ('error' in result) return { ok: false, error: result.error }
+      return { ok: true, view: result }
+    }
+  )
+
+  ipcMain.handle(
+    'capabilities:set-auto-allow',
+    async (_event, input: { id: string; autoAllow: boolean }) => {
+      const registry = getCapabilityRegistry()
+      if (!registry) return { ok: false, error: '能力注册表尚未就绪' }
+      const result = await registry.setAutoAllow(String(input?.id ?? ''), Boolean(input?.autoAllow))
+      if ('error' in result) return { ok: false, error: result.error }
+      return { ok: true, view: result }
+    }
+  )
+
+  ipcMain.handle('capabilities:approvals', () => {
+    return getCapabilityInvoker()?.listApprovals() ?? []
+  })
+
+  ipcMain.handle(
+    'capabilities:approve',
+    async (_event, input: { approvalId: string; allow: boolean }) => {
+      const invoker = getCapabilityInvoker()
+      if (!invoker) return { ok: false, error: '能力执行器尚未就绪' }
+      const result = await invoker.approve(String(input?.approvalId ?? ''), Boolean(input?.allow))
+      if ('error' in result) return { ok: false, error: result.error }
+      return { ok: result.ok, result }
+    }
+  )
 }

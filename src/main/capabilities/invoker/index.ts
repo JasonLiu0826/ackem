@@ -3,12 +3,24 @@ import type { CapabilityView } from '../../../shared/capabilities'
 import type { CapabilityRegistry } from '../registry'
 import { ExecutionLedger, hashInvokeInput } from './ledger'
 import type {
+  ApprovalRequest,
   CapabilityAuditEvent,
   CapabilityErrorCode,
   CapabilityExecutor,
   CapabilityInvokeRequest,
   CapabilityInvokeResult
 } from './types'
+
+const APPROVAL_TTL_MS = 2 * 60 * 1000
+
+interface PendingApproval {
+  request: CapabilityInvokeRequest
+  capabilityId: string
+  capabilityVersion: string
+  operationHash: string
+  expiresAt: number
+  approved: boolean
+}
 
 export interface CapabilityInvokerOptions {
   registry: CapabilityRegistry
@@ -27,6 +39,7 @@ export class CapabilityInvoker {
   private executors = new Map<string, CapabilityExecutor>()
   private ledger = new ExecutionLedger()
   private inFlight = new Map<string, Promise<CapabilityInvokeResult>>()
+  private approvals = new Map<string, PendingApproval>()
   private readonly now: () => Date
 
   constructor(private readonly options: CapabilityInvokerOptions) {
@@ -53,6 +66,37 @@ export class CapabilityInvoker {
   }
 
   async invoke(request: CapabilityInvokeRequest): Promise<CapabilityInvokeResult> {
+    return this.invokeInternal(request, false)
+  }
+
+  /** 待审批请求列表（已过期的不返回）。 */
+  listApprovals(): ApprovalRequest[] {
+    this.pruneExpiredApprovals()
+    return [...this.approvals.entries()].map(([approvalId, pending]) => this.toApprovalRequest(approvalId, pending))
+  }
+
+  /** 单次审批：allow=true 立即恢复原调用并执行；allow=false 丢弃。 */
+  async approve(approvalId: string, allow: boolean): Promise<CapabilityInvokeResult | { error: string }> {
+    this.pruneExpiredApprovals()
+    const pending = this.approvals.get(approvalId)
+    if (!pending) return { error: '审批请求不存在或已过期' }
+    this.approvals.delete(approvalId)
+    if (!allow) {
+      return {
+        ok: false,
+        errorCode: 'permission_denied',
+        errorMessage: '用户拒绝了高风险操作',
+        durationMs: 0
+      }
+    }
+    return this.invokeInternal(pending.request, true, approvalId)
+  }
+
+  private async invokeInternal(
+    request: CapabilityInvokeRequest,
+    preapproved: boolean,
+    approvalId?: string
+  ): Promise<CapabilityInvokeResult> {
     const startedAt = Date.now()
     const auditId = randomUUID()
 
@@ -71,6 +115,11 @@ export class CapabilityInvoker {
     const effectiveInput = normalizeEffectiveInput(view, request)
     const effectiveRequest: CapabilityInvokeRequest = { ...request, input: effectiveInput }
     const inputHash = hashInvokeInput(effectiveInput)
+
+    // P0-C：受限能力必须单次审批；autoAllow 是显式长期放行
+    if (view.descriptor.risk === 'restricted' && !view.state.autoAllow && !preapproved) {
+      return this.createApprovalRequest(effectiveRequest, view, inputHash, startedAt, auditId)
+    }
     const dedupeEnabled = !view.descriptor.invocation.allowRepeatPerTurn
     const flightKey = `${request.turnId}|${request.capabilityId}|${inputHash}`
 
@@ -153,7 +202,7 @@ export class CapabilityInvoker {
     if (result!.ok && dedupeEnabled) {
       this.ledger.record(request.turnId, request.capabilityId, inputHash, result!)
     }
-    this.emitAudit(effectiveRequest, result!, auditId, view)
+    this.emitAudit(effectiveRequest, result!, auditId, view, approvalId)
     return result!
   }
 
@@ -191,15 +240,70 @@ export class CapabilityInvoker {
       return { code: 'capability_unavailable', message: '能力当前不可用' }
     }
     const descriptor = view.descriptor
-    if (descriptor.risk === 'restricted' && !view.state.autoAllow) {
-      return { code: 'approval_required', message: '高风险能力需要用户确认后才能执行' }
-    }
     const granted = new Set(view.state.grantedPermissions)
     const missing = descriptor.permissions.filter((permission) => !granted.has(permission))
     if (missing.length > 0) {
       return { code: 'permission_denied', message: `缺少权限：${missing.join(', ')}` }
     }
     return null
+  }
+
+  private createApprovalRequest(
+    request: CapabilityInvokeRequest,
+    view: CapabilityView,
+    operationHash: string,
+    startedAt: number,
+    auditId: string
+  ): CapabilityInvokeResult {
+    const approvalId = randomUUID()
+    const expiresAt = this.now().getTime() + APPROVAL_TTL_MS
+    this.approvals.set(approvalId, {
+      request: { ...request, signal: undefined },
+      capabilityId: view.descriptor.id,
+      capabilityVersion: view.state.activeVersion,
+      operationHash,
+      expiresAt,
+      approved: false
+    })
+    const result: CapabilityInvokeResult = {
+      ok: false,
+      errorCode: 'approval_required',
+      errorMessage: '高风险能力需要用户单次确认后才能执行',
+      durationMs: Date.now() - startedAt,
+      auditId,
+      approvalRequest: {
+        approvalId,
+        capabilityId: view.descriptor.id,
+        capabilityVersion: view.state.activeVersion,
+        operationHash,
+        turnId: request.turnId,
+        sessionId: request.sessionId,
+        summary: `${view.descriptor.name} · ${view.descriptor.risk === 'restricted' ? view.descriptor.restrictedCategory ?? 'restricted' : 'restricted'} · ${request.trigger.type}`,
+        expiresAt: new Date(expiresAt).toISOString()
+      }
+    }
+    this.emitAudit(request, result, auditId, view)
+    return result
+  }
+
+  private toApprovalRequest(approvalId: string, pending: PendingApproval): ApprovalRequest {
+    return {
+      approvalId,
+      capabilityId: pending.capabilityId,
+      capabilityVersion: pending.capabilityVersion,
+      operationHash: pending.operationHash,
+      turnId: pending.request.turnId,
+      sessionId: pending.request.sessionId,
+      summary: pending.request.trigger.detail,
+      expiresAt: new Date(pending.expiresAt).toISOString()
+    }
+  }
+
+  private pruneExpiredApprovals(): void {
+    const now = this.now().getTime()
+    for (const [approvalId, pending] of this.approvals) {
+      if (pending.expiresAt <= now) this.approvals.delete(approvalId)
+    }
   }
 
   private fail(
@@ -241,7 +345,8 @@ export class CapabilityInvoker {
     request: CapabilityInvokeRequest,
     result: CapabilityInvokeResult,
     auditId: string,
-    view?: CapabilityView
+    view?: CapabilityView,
+    approvalId?: string
   ): void {
     this.options.onAudit?.({
       capabilityId: request.capabilityId,
@@ -250,10 +355,11 @@ export class CapabilityInvoker {
       sessionId: request.sessionId,
       trigger: request.trigger,
       ok: result.ok,
-      errorCode: result.errorCode,
+      errorCode: result.errorCode as CapabilityErrorCode | undefined,
       durationMs: result.durationMs,
       deduped: result.deduped,
       auditId,
+      approvalId,
       at: this.now().toISOString()
     })
   }

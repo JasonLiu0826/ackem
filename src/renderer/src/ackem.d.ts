@@ -407,6 +407,27 @@ export type AckemApi = {
       id: string,
       version: string
     ) => Promise<{ ok: boolean; view?: import('../../shared/capabilities').CapabilityView; error?: string }>
+    grantPermissions: (
+      id: string,
+      permissions: import('../../shared/capabilities').CapabilityPermission[]
+    ) => Promise<{ ok: boolean; view?: import('../../shared/capabilities').CapabilityView; error?: string }>
+    revokePermissions: (
+      id: string,
+      permissions: import('../../shared/capabilities').CapabilityPermission[]
+    ) => Promise<{ ok: boolean; view?: import('../../shared/capabilities').CapabilityView; error?: string }>
+    setAutoAllow: (
+      id: string,
+      autoAllow: boolean
+    ) => Promise<{ ok: boolean; view?: import('../../shared/capabilities').CapabilityView; error?: string }>
+    approvals: () => Promise<import('../../shared/capabilities').ApprovalRequest[]>
+    approve: (
+      approvalId: string,
+      allow: boolean
+    ) => Promise<{
+      ok: boolean
+      result?: import('../../shared/capabilities').CapabilityInvokeResult
+      error?: string
+    }>
     onChanged: (fn: (views: import('../../shared/capabilities').CapabilityView[]) => void) => () => void
   }
   getDataRoot: () => Promise<{ path: string; relativePath: string; mode: string; databasePath: string }>

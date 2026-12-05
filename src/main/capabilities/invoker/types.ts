@@ -1,4 +1,7 @@
 import type { CapabilityView } from '../../../shared/capabilities'
+import type { ApprovalRequest, CapabilityInvokeResult } from '../../../shared/capabilities/approval'
+
+export type { ApprovalRequest, CapabilityInvokeResult }
 
 export type CapabilityErrorCode =
   | 'capability_unavailable'
@@ -28,19 +31,6 @@ export interface CapabilityInvokeRequest {
   userMessage?: string
 }
 
-export interface CapabilityInvokeResult {
-  ok: boolean
-  output?: string
-  data?: unknown
-  sources?: Array<{ title: string; url: string; snippet?: string }>
-  errorCode?: CapabilityErrorCode
-  errorMessage?: string
-  durationMs: number
-  /** 同轮同参数命中缓存时为 true */
-  deduped?: boolean
-  auditId?: string
-}
-
 export type CapabilityExecutor = (input: {
   view: CapabilityView
   request: CapabilityInvokeRequest
@@ -57,5 +47,6 @@ export interface CapabilityAuditEvent {
   durationMs: number
   deduped?: boolean
   auditId?: string
+  approvalId?: string
   at: string
 }

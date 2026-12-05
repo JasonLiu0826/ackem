@@ -45,12 +45,15 @@ const ARCHIVED = new Set<string>([...ARCHIVED_SKILL_IDS, ...ARCHIVED_PLUGIN_IDS]
 function createDefaultState(descriptor: CapabilityDescriptor, now: Date): CapabilityState {
   const requiresApproval = descriptor.risk === 'restricted' || descriptor.runtime?.type === 'sandbox'
   const status: CapabilityStatus = requiresApproval ? 'pending' : 'active'
+  // 权限与激活分离：只有可信内置能力可以预设授权；
+  // Work/Community 即使 active，也必须显式 grant 后才能执行。
+  const presetGranted = descriptor.source === 'builtin' && descriptor.risk !== 'restricted'
   return {
     slug: descriptor.slug,
     status,
     activeVersion: descriptor.version,
     versions: [descriptor.version],
-    grantedPermissions: status === 'active' ? [...descriptor.permissions] : ([] as CapabilityPermission[]),
+    grantedPermissions: presetGranted ? [...descriptor.permissions] : ([] as CapabilityPermission[]),
     autoAllow: false,
     useCount: 0,
     installedAt: now.toISOString(),
@@ -190,7 +193,10 @@ export class CapabilityRegistry {
     return this.mutateAndPersist(entry, () => {
       entry.state.status = 'active'
       entry.state.lastError = undefined
-      entry.state.grantedPermissions = [...entry.descriptor.permissions]
+      // 激活 ≠ 授权：内置可信能力可预设授权，其它来源必须显式 grant
+      if (entry.descriptor.source === 'builtin' && entry.descriptor.risk !== 'restricted') {
+        entry.state.grantedPermissions = [...entry.descriptor.permissions]
+      }
       entry.state.history.push({ version: entry.state.activeVersion, activatedAt: this.now().toISOString() })
     })
   }
@@ -205,7 +211,56 @@ export class CapabilityRegistry {
   }
 
   async resume(idOrKey: string): Promise<CapabilityView | { error: string }> {
-    return this.activate(idOrKey)
+    const entry = this.entry(idOrKey)
+    if (!entry) return { error: '能力不存在' }
+    if (entry.state.status === 'deprecated') return { error: '能力已封存，无法恢复' }
+    return this.mutateAndPersist(entry, () => {
+      entry.state.status = 'active'
+      entry.state.lastError = undefined
+    })
+  }
+
+  /** 显式授权（Work/Community 能力必须走这里；不改变激活状态）。 */
+  async grantPermissions(
+    idOrKey: string,
+    permissions: CapabilityPermission[]
+  ): Promise<CapabilityView | { error: string }> {
+    const entry = this.entry(idOrKey)
+    if (!entry) return { error: '能力不存在' }
+    const declared = new Set(entry.descriptor.permissions)
+    const invalid = permissions.filter((permission) => !declared.has(permission))
+    if (invalid.length > 0) return { error: `能力未声明权限：${invalid.join(', ')}` }
+    return this.mutateAndPersist(entry, () => {
+      entry.state.grantedPermissions = [...new Set([...entry.state.grantedPermissions, ...permissions])]
+    })
+  }
+
+  async revokePermissions(
+    idOrKey: string,
+    permissions: CapabilityPermission[]
+  ): Promise<CapabilityView | { error: string }> {
+    const entry = this.entry(idOrKey)
+    if (!entry) return { error: '能力不存在' }
+    const remove = new Set(permissions)
+    return this.mutateAndPersist(entry, () => {
+      entry.state.grantedPermissions = entry.state.grantedPermissions.filter(
+        (permission) => !remove.has(permission)
+      )
+    })
+  }
+
+  async setAutoAllow(
+    idOrKey: string,
+    autoAllow: boolean
+  ): Promise<CapabilityView | { error: string }> {
+    const entry = this.entry(idOrKey)
+    if (!entry) return { error: '能力不存在' }
+    if (entry.descriptor.risk !== 'restricted' && autoAllow) {
+      return { error: '只有受限能力才能开启长期放行' }
+    }
+    return this.mutateAndPersist(entry, () => {
+      entry.state.autoAllow = autoAllow
+    })
   }
 
   async disable(idOrKey: string): Promise<CapabilityView | { error: string }> {

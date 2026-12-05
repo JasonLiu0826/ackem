@@ -41,7 +41,7 @@ export const SCHEDULE_CAPABILITY_DESCRIPTOR: CapabilityDescriptor = {
     required: ['action']
   },
   output: { format: 'json' },
-  permissions: ['readonly'],
+  permissions: ['readonly', 'data_write'],
   limits: { timeoutMs: 5000 },
   risk: 'normal',
   exposeToModel: false,
