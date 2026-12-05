@@ -128,6 +128,7 @@ export async function orchestrateChannelTurn(args: {
     onResidual,
     onMilestone
   } = args
+  const capabilitySessionId = args.capabilitySessionId ?? sessionId
   let skipRouteChannel = redlineHit
   let dispatchResult: DispatchResult | undefined
   let workDispatch: ChatWorkDispatch | undefined
@@ -173,7 +174,7 @@ export async function orchestrateChannelTurn(args: {
           text,
           filePaths: args.filePaths,
           imagePaths: args.imagePaths,
-          chatSessionId: sessionId,
+          chatSessionId: capabilitySessionId,
           cwd: plan.cwd,
           inspectionScope: typeof plan.params.inspectionScope==='string'?plan.params.inspectionScope:undefined,
           dataRoot: root,
@@ -193,7 +194,7 @@ export async function orchestrateChannelTurn(args: {
     const exec = await executeChannel({
       plan,
       userText: text,
-      chatSessionId: args.capabilitySessionId ?? sessionId,
+      chatSessionId: capabilitySessionId,
       coordinator: extCoordinator,
       snapshot: engineSnap,
       dataRoot: root,
@@ -303,7 +304,7 @@ export async function orchestrateChannelTurn(args: {
         const exec = await executeChannel({
           plan: confirmed.plan,
           userText,
-          chatSessionId: sessionId,
+          chatSessionId: capabilitySessionId,
           coordinator: extCoordinator,
           snapshot: engineSnap,
           dataRoot: root,
@@ -463,7 +464,7 @@ export async function orchestrateChannelTurn(args: {
         const exec = await executeChannel({
           plan: routed.plan,
           userText: resolved.resolvedMessage,
-          chatSessionId: sessionId,
+          chatSessionId: capabilitySessionId,
           coordinator: extCoordinator,
           snapshot: engineSnap,
           dataRoot: root,
