@@ -117,7 +117,6 @@ export class CapabilityRegistry {
       this.registerLegacyEntry(legacy)
     }
 
-    this.enforceCapacity()
     this.emit()
   }
 
@@ -393,17 +392,24 @@ export class CapabilityRegistry {
     this.entries.set(key, entry)
   }
 
-  private enforceCapacity(): void {
+  /**
+   * P1：容量是准入策略，不是运行期惩罚。
+   * 超限只报告，不把已有能力改成 error（旧实现会连坐正常能力）。
+   */
+  domainCapacityExceeded(): string[] {
     const usage = countDomainUsage(this.list())
-    for (const entry of this.entries.values()) {
-      if (entry.state.status === 'deprecated' || entry.state.status === 'error') continue
-      const limit = entry.descriptor.domain === 'experiment' ? CAPABILITY_CAPACITY.experimentSlots : CAPABILITY_CAPACITY.maxPerDomain
-      if ((usage[entry.descriptor.domain] ?? 0) > limit) {
-        entry.state.status = 'error'
-        entry.state.lastError = `领域 ${entry.descriptor.domain} 超出容量上限（${limit}）`
-        entry.view = toCapabilityView(entry.descriptor, entry.state)
-      }
-    }
+    return Object.entries(usage)
+      .filter(([domain, count]) => {
+        const limit = domain === 'experiment' ? CAPABILITY_CAPACITY.experimentSlots : CAPABILITY_CAPACITY.maxPerDomain
+        return count > limit
+      })
+      .map(([domain]) => domain)
+  }
+
+  canAdmit(domain: string): boolean {
+    const usage = countDomainUsage(this.list())
+    const limit = domain === 'experiment' ? CAPABILITY_CAPACITY.experimentSlots : CAPABILITY_CAPACITY.maxPerDomain
+    return (usage[domain] ?? 0) < limit
   }
 
   private lookupKey(idOrKey: string): string | null {

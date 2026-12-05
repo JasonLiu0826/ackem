@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { CapabilityView } from '../../../shared/capabilities'
+import { parseCapabilityId, type CapabilityView } from '../../../shared/capabilities'
 import type { CapabilityRegistry } from '../registry'
 import { ExecutionLedger, hashInvokeInput } from './ledger'
 import type {
@@ -37,6 +37,9 @@ export interface CapabilityInvokerOptions {
  */
 export class CapabilityInvoker {
   private executors = new Map<string, CapabilityExecutor>()
+  private executorSlugs = new Map<string, CapabilityExecutor>()
+  private activeExecutions = new Map<string, number>()
+  private waiters = new Map<string, Array<() => void>>()
   private ledger = new ExecutionLedger()
   private inFlight = new Map<string, Promise<CapabilityInvokeResult>>()
   private approvals = new Map<string, PendingApproval>()
@@ -48,10 +51,51 @@ export class CapabilityInvoker {
 
   registerExecutor(capabilityId: string, executor: CapabilityExecutor): void {
     this.executors.set(capabilityId, executor)
+    const parsed = parseCapabilityId(capabilityId)
+    if (parsed) this.executorSlugs.set(`${parsed.source}/${parsed.slug}`, executor)
   }
 
   unregisterExecutor(capabilityId: string): void {
     this.executors.delete(capabilityId)
+    const parsed = parseCapabilityId(capabilityId)
+    if (parsed) this.executorSlugs.delete(`${parsed.source}/${parsed.slug}`)
+  }
+
+  /** P1：回滚后版本 id 变化，回退到同 slug 的 executor，避免“未注册执行器”。 */
+  private resolveExecutor(capabilityId: string): CapabilityExecutor | undefined {
+    const exact = this.executors.get(capabilityId)
+    if (exact) return exact
+    const parsed = parseCapabilityId(capabilityId)
+    return parsed ? this.executorSlugs.get(`${parsed.source}/${parsed.slug}`) : undefined
+  }
+
+  private async acquireSlot(capabilityId: string, limit?: number): Promise<void> {
+    if (!limit || limit <= 0) return
+    const active = this.activeExecutions.get(capabilityId) ?? 0
+    if (active < limit) {
+      this.activeExecutions.set(capabilityId, active + 1)
+      return
+    }
+    await new Promise<void>((resolve) => {
+      const queue = this.waiters.get(capabilityId) ?? []
+      queue.push(() => {
+        this.activeExecutions.set(capabilityId, (this.activeExecutions.get(capabilityId) ?? 0) + 1)
+        resolve()
+      })
+      this.waiters.set(capabilityId, queue)
+    })
+  }
+
+  private releaseSlot(capabilityId: string, limit?: number): void {
+    if (!limit || limit <= 0) return
+    const next = this.waiters.get(capabilityId)?.shift()
+    if (next) {
+      next()
+      return
+    }
+    const active = this.activeExecutions.get(capabilityId) ?? 0
+    if (active <= 1) this.activeExecutions.delete(capabilityId)
+    else this.activeExecutions.set(capabilityId, active - 1)
   }
 
   beginTurn(turnId: string): void {
@@ -116,6 +160,12 @@ export class CapabilityInvoker {
     const effectiveRequest: CapabilityInvokeRequest = { ...request, input: effectiveInput }
     const inputHash = hashInvokeInput(effectiveInput)
 
+    // P1：输入 schema 与触发权威校验（fail-closed）
+    const schemaError = validateInput(view.descriptor.input, effectiveInput)
+    if (schemaError) return this.fail(effectiveRequest, 'invalid_input', schemaError, startedAt, auditId)
+    const triggerError = checkTriggerAllowed(view, request.trigger.type)
+    if (triggerError) return this.fail(effectiveRequest, 'trigger_not_allowed', triggerError, startedAt, auditId)
+
     // P0-C：受限能力必须单次审批；autoAllow 是显式长期放行
     if (view.descriptor.risk === 'restricted' && !view.state.autoAllow && !preapproved) {
       return this.createApprovalRequest(effectiveRequest, view, inputHash, startedAt, auditId)
@@ -139,7 +189,7 @@ export class CapabilityInvoker {
       }
     }
 
-    const executor = this.executors.get(request.capabilityId)
+    const executor = this.resolveExecutor(request.capabilityId)
     if (!executor) {
       return this.fail(effectiveRequest, 'internal', '能力未注册执行器', startedAt, auditId)
     }
@@ -160,6 +210,9 @@ export class CapabilityInvoker {
       )
     }
 
+    // 先登记 in-flight，再等待并发槽位，避免同参并发窗口内出现两个 owner
+    await this.acquireSlot(request.capabilityId, view.descriptor.limits.concurrency)
+
     let result: CapabilityInvokeResult
     try {
       const abortPromise = new Promise<never>((_, reject) => {
@@ -175,7 +228,7 @@ export class CapabilityInvoker {
       ])
       result = {
         ok: true,
-        output: raw.output,
+        output: clampOutput(raw.output, view.descriptor.limits.maxOutputChars),
         data: raw.data,
         sources: raw.sources,
         durationMs: Date.now() - startedAt,
@@ -193,6 +246,7 @@ export class CapabilityInvoker {
     } finally {
       clearTimeout(timer)
       request.signal?.removeEventListener('abort', onAbort)
+      this.releaseSlot(request.capabilityId, view.descriptor.limits.concurrency)
       if (dedupeEnabled) {
         this.inFlight.delete(flightKey)
         resolveShared(result!)
@@ -385,4 +439,64 @@ export function normalizeEffectiveInput(view: CapabilityView, request: Capabilit
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+const ALLOWED_TRIGGERS: Record<
+  CapabilityView['descriptor']['invocation']['primary'],
+  Array<CapabilityInvokeRequest['trigger']['type']>
+> = {
+  model: ['tool_call', 'explicit'],
+  router: ['event', 'keyword', 'semantic', 'explicit'],
+  provider: ['tool_call', 'explicit']
+}
+
+function checkTriggerAllowed(
+  view: CapabilityView,
+  type: CapabilityInvokeRequest['trigger']['type']
+): string | null {
+  const { primary, fallback } = view.descriptor.invocation
+  if (ALLOWED_TRIGGERS[primary]?.includes(type)) return null
+  if (fallback && ALLOWED_TRIGGERS[fallback]?.includes(type)) return null
+  return `触发来源 ${type} 不被能力声明允许（primary=${primary}${fallback ? `, fallback=${fallback}` : ''}）`
+}
+
+function validateInput(schema: unknown, input: unknown): string | null {
+  if (!isRecord(schema)) return null
+  if (!isRecord(input)) return '参数必须是对象'
+  const required = Array.isArray(schema.required)
+    ? schema.required.filter((key): key is string => typeof key === 'string')
+    : []
+  for (const key of required) {
+    if (input[key] === undefined || input[key] === null) return `缺少必填参数：${key}`
+  }
+  const properties = isRecord(schema.properties) ? schema.properties : {}
+  for (const [key, spec] of Object.entries(properties)) {
+    const value = input[key]
+    if (value === undefined) continue
+    if (!isRecord(spec)) continue
+    const expected = typeof spec.type === 'string' ? spec.type : null
+    if (!expected) continue
+    if (expected === 'string' && typeof value !== 'string') return `参数 ${key} 必须是字符串`
+    if (expected === 'number' && typeof value !== 'number') return `参数 ${key} 必须是数字`
+    if (expected === 'boolean' && typeof value !== 'boolean') return `参数 ${key} 必须是布尔值`
+    if (expected === 'array' && !Array.isArray(value)) return `参数 ${key} 必须是数组`
+    if (expected === 'object' && !isRecord(value)) return `参数 ${key} 必须是对象`
+    if (Array.isArray(spec.enum) && !spec.enum.includes(value)) {
+      return `参数 ${key} 必须是 ${spec.enum.join(' / ')} 之一`
+    }
+    if (expected === 'array' && Array.isArray(value) && isRecord(spec.items) && typeof spec.items.type === 'string') {
+      const itemType = spec.items.type
+      if (itemType === 'string' && !value.every((item) => typeof item === 'string')) {
+        return `参数 ${key} 的元素必须是字符串`
+      }
+    }
+  }
+  return null
+}
+
+function clampOutput(output: string | undefined, maxChars?: number): string | undefined {
+  if (output === undefined || !maxChars || maxChars <= 0 || output.length <= maxChars) return output
+  const marker = '\n…（输出已截断）'
+  if (maxChars <= marker.length) return output.slice(0, maxChars)
+  return `${output.slice(0, maxChars - marker.length)}${marker}`
 }

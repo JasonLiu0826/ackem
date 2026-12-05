@@ -7,6 +7,7 @@ export type CapabilityErrorCode =
   | 'capability_unavailable'
   | 'permission_denied'
   | 'approval_required'
+  | 'trigger_not_allowed'
   | 'invalid_input'
   | 'timeout'
   | 'provider_error'

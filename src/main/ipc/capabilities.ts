@@ -17,7 +17,8 @@ export function registerCapabilityIpc(): void {
     const registry = getCapabilityRegistry()
     return {
       domains: registry?.domainCounts() ?? {},
-      exposedTools: registry?.exposedToolCount() ?? 0
+      exposedTools: registry?.exposedToolCount() ?? 0,
+      exceeded: registry?.domainCapacityExceeded() ?? []
     }
   })
 
