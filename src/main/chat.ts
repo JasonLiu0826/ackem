@@ -18,8 +18,10 @@ import {
 import { runPlanDocumentViaSkill } from './extensions/skills/builtin/tool/plan-document/skillBridge'
 import {
   getActiveSkillToolDefs,
+  selectSkillToolDefs,
   skillDefsToOpenAiTools
 } from './chatSkillTools'
+import { CAPABILITY_CAPACITY } from '../shared/capabilities'
 import { type ActionContext } from './engine/actionExecutor'
 import { patchLatestTurnL5 } from './engine/tracer'
 import type { PrefetchedFact } from './memory/ingest'
@@ -119,24 +121,29 @@ export type ToolsPayloadOptions = {
 }
 
 export function toolsPayload(opts?: ToolsPayloadOptions): unknown[] {
-  const suppressed = new Set(opts?.suppressedToolNames ?? [])
+  const suppressed = opts?.suppressedToolNames ?? []
+  const coreTools = [appendMemoryTool, readFileTool, extractFactsTool]
+  const skillLimit = Math.max(0, CAPABILITY_CAPACITY.maxExposedTools - coreTools.length)
+  const skillDefs = selectSkillToolDefs(getActiveSkillToolDefs(), {
+    suppressedToolNames: suppressed,
+    limit: skillLimit
+  })
   return [
-    appendMemoryTool,
-    readFileTool,
-    extractFactsTool,
-    ...skillDefsToOpenAiTools(getActiveSkillToolDefs().filter((def) => !suppressed.has(def.name)))
+    ...coreTools,
+    ...skillDefsToOpenAiTools(skillDefs)
   ]
 }
 
 export function toolNames(opts?: ToolsPayloadOptions): string[] {
-  const suppressed = new Set(opts?.suppressedToolNames ?? [])
+  const suppressed = opts?.suppressedToolNames ?? []
+  const coreNames = ['append_memory', 'read_file', 'extract_facts']
+  const skillLimit = Math.max(0, CAPABILITY_CAPACITY.maxExposedTools - coreNames.length)
   return [
-    'append_memory',
-    'read_file',
-    'extract_facts',
-    ...getActiveSkillToolDefs()
-      .filter((def) => !suppressed.has(def.name))
-      .map((d) => d.name)
+    ...coreNames,
+    ...selectSkillToolDefs(getActiveSkillToolDefs(), {
+      suppressedToolNames: suppressed,
+      limit: skillLimit
+    }).map((def) => def.name)
   ]
 }
 

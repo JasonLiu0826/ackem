@@ -19,7 +19,9 @@ export async function executeSearchCapability(input: {
   userMessage?: string
   getConnection: () => Promise<NativeSearchConnection | null>
   store: ModelSearchProbeStore
+  signal?: AbortSignal
 }): Promise<SearchCapabilityExecutionResult> {
+  if (input.signal?.aborted) return { ok: false, output: '', error: '搜索已取消' }
   const query =
     (typeof input.args.query === 'string' && input.args.query.trim()) ||
     (input.userMessage ?? '').trim()
@@ -31,6 +33,7 @@ export async function executeSearchCapability(input: {
       query,
       connection,
       store: input.store,
+      signal: input.signal,
       filters: {
         allowed_domains: Array.isArray(input.args.allowed_domains)
           ? (input.args.allowed_domains as string[])

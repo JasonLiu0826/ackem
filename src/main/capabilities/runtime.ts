@@ -116,7 +116,8 @@ export async function bootCapabilityRegistry(input: {
             args: isRecord(request.input) ? request.input : {},
             userMessage: request.userMessage,
             getConnection: () => resolveActiveChatConnection().catch(() => null),
-            store: getModelSearchProbeStore(input.dataRoot)
+            store: getModelSearchProbeStore(input.dataRoot),
+            signal: request.signal
           })
           if (!result.ok) throw new Error(result.error ?? '搜索失败')
           return { output: result.output, data: result.data }

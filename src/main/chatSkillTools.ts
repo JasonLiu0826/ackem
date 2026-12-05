@@ -39,6 +39,15 @@ export function skillDefsToAnthropicTools(defs: SkillFunctionDef[]): Array<{
  * - 总量不超过 CAPABILITY_CAPACITY.maxExposedTools
  * - 注册表未就绪时回退旧 coordinator 列表，保证启动瞬间不改变行为
  */
+export function selectSkillToolDefs(
+  defs: SkillFunctionDef[],
+  options: { suppressedToolNames?: string[]; limit?: number } = {}
+): SkillFunctionDef[] {
+  const suppressed = new Set(options.suppressedToolNames ?? [])
+  const available = defs.filter((def) => !suppressed.has(def.name))
+  return typeof options.limit === 'number' ? available.slice(0, Math.max(0, options.limit)) : available
+}
+
 export function getActiveSkillToolDefs(): SkillFunctionDef[] {
   const registry = getCapabilityRegistry()
   if (!registry) return getExtensionsCoordinator()?.getAvailableTools() ?? []
@@ -52,7 +61,6 @@ export function getActiveSkillToolDefs(): SkillFunctionDef[] {
         typeof view.descriptor.invocation.toolName === 'string' &&
         Boolean(view.descriptor.input)
     )
-    .slice(0, CAPABILITY_CAPACITY.maxExposedTools)
     .map((view) => ({
       name: view.descriptor.invocation.toolName as string,
       description: view.descriptor.description,

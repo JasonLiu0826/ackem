@@ -104,7 +104,7 @@ function buildSearchPayload(
 
 export async function probeNativeSearch(
   connection: NativeSearchConnection,
-  options: { timeoutMs?: number; fetchImpl?: FetchLike } = {}
+  options: { timeoutMs?: number; fetchImpl?: FetchLike; signal?: AbortSignal } = {}
 ): Promise<NativeProbeResult> {
   const startedAt = Date.now()
   const fetchImpl = options.fetchImpl ?? fetch
@@ -114,21 +114,12 @@ export async function probeNativeSearch(
       method: 'POST',
       headers: buildHeaders(connection),
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(options.timeoutMs ?? PROBE_TIMEOUT_MS)
+      signal: combineSignals(options.timeoutMs ?? PROBE_TIMEOUT_MS, options.signal)
     })
     const latencyMs = Date.now() - startedAt
     const text = await response.text()
-    if (!response.ok) {
-      return {
-        status: 'unsupported',
-        latencyMs,
-        error: text.slice(0, 300)
-      }
-    }
-    const urls = extractUrls(text)
-    return urls.length > 0
-      ? { status: 'supported', latencyMs }
-      : { status: 'unsupported', latencyMs, error: '模型接口未返回带来源的搜索结果' }
+    if (!response.ok) return classifyProbeHttpError(response.status, text, latencyMs)
+    return classifyProbeSuccess(text, latencyMs)
   } catch (error) {
     return {
       status: 'unknown',
@@ -138,10 +129,82 @@ export async function probeNativeSearch(
   }
 }
 
+/**
+ * P1：探测结果分类。
+ * - 400：接口明确拒绝该工具形态 → unsupported
+ * - 401/403：鉴权问题，不能判定“不支持”
+ * - 429：限流，暂时不可用，保留 unknown 以便重试
+ * - 5xx/网络：暂时不可用
+ */
+export function classifyProbeHttpError(
+  statusCode: number,
+  text: string,
+  latencyMs = 0
+): NativeProbeResult {
+  const detail = text.slice(0, 300)
+  if (statusCode === 400) return { status: 'unsupported', latencyMs, error: detail }
+  if (statusCode === 401 || statusCode === 403) {
+    return { status: 'unknown', latencyMs, error: `原生搜索鉴权失败（HTTP ${statusCode}）：${detail}` }
+  }
+  if (statusCode === 429) {
+    return { status: 'unknown', latencyMs, error: `原生搜索被限流（HTTP 429）：${detail}` }
+  }
+  if (statusCode >= 500) {
+    return { status: 'unknown', latencyMs, error: `原生搜索服务不可用（HTTP ${statusCode}）：${detail}` }
+  }
+  return { status: 'unknown', latencyMs, error: `原生搜索返回异常（HTTP ${statusCode}）：${detail}` }
+}
+
+/**
+ * P1：只有结构化搜索证据才算 supported。
+ * 纯文本里的 URL 可能来自模型记忆/编造，不能证明服务端真的执行了搜索。
+ */
+export function classifyProbeSuccess(text: string, latencyMs = 0): NativeProbeResult {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return { status: 'unknown', latencyMs, error: '原生搜索响应不是 JSON，无法确认搜索证据' }
+  }
+  if (hasStructuredSearchEvidence(parsed)) {
+    const results = parseNativeSearchResponse(text)
+    return results.length > 0
+      ? { status: 'supported', latencyMs }
+      : { status: 'unknown', latencyMs, error: '有搜索工具事件但未解析到来源' }
+  }
+  if (extractUrls(text).length > 0) {
+    return { status: 'unknown', latencyMs, error: '响应只有文本链接，无法确认原生搜索能力' }
+  }
+  return { status: 'unsupported', latencyMs, error: '模型接口未返回带来源的搜索结果' }
+}
+
+/** 结构化证据：厂商回传的 web_search / citations / search_results 等字段。 */
+export function hasStructuredSearchEvidence(value: unknown, depth = 0): boolean {
+  if (!value || typeof value !== 'object' || depth > 8) return false
+  if (Array.isArray(value)) {
+    return value.some((item) => hasStructuredSearchEvidence(item, depth + 1))
+  }
+  const record = value as Record<string, unknown>
+  const type = typeof record.type === 'string' ? record.type.toLowerCase() : ''
+  if (
+    type.includes('web_search') ||
+    type.includes('search_result') ||
+    type === 'citations' ||
+    type === 'server_tool_use'
+  ) {
+    return true
+  }
+  for (const key of ['citations', 'annotations', 'search_results', 'web_search_results']) {
+    const candidate = record[key]
+    if (Array.isArray(candidate) && candidate.length > 0) return true
+  }
+  return Object.values(record).some((child) => hasStructuredSearchEvidence(child, depth + 1))
+}
+
 export async function nativeSearch(
   connection: NativeSearchConnection,
   query: string,
-  options: { timeoutMs?: number; fetchImpl?: FetchLike } = {}
+  options: { timeoutMs?: number; fetchImpl?: FetchLike; signal?: AbortSignal } = {}
 ): Promise<SearchResult[]> {
   const fetchImpl = options.fetchImpl ?? fetch
   const { path, body } = buildSearchPayload(connection, query)
@@ -149,11 +212,24 @@ export async function nativeSearch(
     method: 'POST',
     headers: buildHeaders(connection),
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS)
+    signal: combineSignals(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, options.signal)
   })
   const text = await response.text()
   if (!response.ok) throw new Error(`原生搜索失败：HTTP ${response.status} ${text.slice(0, 200)}`)
   return parseNativeSearchResponse(text)
+}
+
+function combineSignals(timeoutMs: number, signal?: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(timeoutMs)
+  if (!signal) return timeout
+  if (signal.aborted) return signal
+  const AbortSignalAny = (AbortSignal as unknown as { any?: (signals: AbortSignal[]) => AbortSignal }).any
+  if (typeof AbortSignalAny === 'function') return AbortSignalAny([timeout, signal])
+  const controller = new AbortController()
+  const abort = () => controller.abort(signal.reason ?? timeout.reason)
+  timeout.addEventListener('abort', abort, { once: true })
+  signal.addEventListener('abort', abort, { once: true })
+  return controller.signal
 }
 
 /** 从模型响应中尽量提取带来源的结果；提取不到就返回空数组，由上层降级。 */

@@ -9,14 +9,18 @@ import { nativeSearch, probeNativeSearch, type NativeProbeResult } from './provi
 import type { ModelSearchProbeStore } from './probeStore'
 
 export interface SearchAdapters {
-  probe: (connection: NativeSearchConnection) => Promise<NativeProbeResult>
-  native: (connection: NativeSearchConnection, query: string) => Promise<SearchResult[]>
-  external: (query: string, filters?: { allowed_domains?: string[]; blocked_domains?: string[] }) => Promise<SearchResult[]>
+  probe: (connection: NativeSearchConnection, signal?: AbortSignal) => Promise<NativeProbeResult>
+  native: (connection: NativeSearchConnection, query: string, signal?: AbortSignal) => Promise<SearchResult[]>
+  external: (
+    query: string,
+    filters?: { allowed_domains?: string[]; blocked_domains?: string[] },
+    signal?: AbortSignal
+  ) => Promise<SearchResult[]>
 }
 
 const DEFAULT_ADAPTERS: SearchAdapters = {
-  probe: (connection) => probeNativeSearch(connection),
-  native: (connection, query) => nativeSearch(connection, query),
+  probe: (connection, signal) => probeNativeSearch(connection, { signal }),
+  native: (connection, query, signal) => nativeSearch(connection, query, { signal }),
   external: externalSearch
 }
 
@@ -33,9 +37,11 @@ export async function runSearchWithProviders(input: {
   store: ModelSearchProbeStore
   filters?: { allowed_domains?: string[]; blocked_domains?: string[] }
   adapters?: Partial<SearchAdapters>
+  signal?: AbortSignal
 }): Promise<SearchOutcome> {
   const query = input.query.trim()
   if (!query) throw new Error('搜索词为空')
+  if (input.signal?.aborted) throw new Error('搜索已取消')
   const adapters: SearchAdapters = { ...DEFAULT_ADAPTERS, ...input.adapters }
   const connection = input.connection ?? null
 
@@ -57,7 +63,7 @@ export async function runSearchWithProviders(input: {
 
   if (connection && status === 'supported' && input.store.isNativeReady(connection)) {
     try {
-      const results = await adapters.native(connection, query)
+      const results = await adapters.native(connection, query, input.signal)
       if (results.length > 0) {
         return { results, provider: 'model-native', degraded: false, nativeStatus: 'supported' }
       }
@@ -69,7 +75,8 @@ export async function runSearchWithProviders(input: {
     }
   }
 
-  const results = await adapters.external(query, input.filters)
+  if (input.signal?.aborted) throw new Error('搜索已取消')
+  const results = await adapters.external(query, input.filters, input.signal)
   return {
     results,
     provider: 'external-service',

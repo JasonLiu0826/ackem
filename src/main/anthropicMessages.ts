@@ -27,8 +27,10 @@ import {
   executeSkillToolCallDetailed,
   getActiveSkillToolDefs,
   isSkillToolName,
+  selectSkillToolDefs,
   skillDefsToAnthropicTools
 } from './chatSkillTools'
+import { CAPABILITY_CAPACITY } from '../shared/capabilities'
 import { t } from './i18n'
 import { createLogger } from './logger'
 import { runForcedWebSearchTurn } from './extensions/plugins/builtin/knowledge-presentation/presentation/webSearchPresentation'
@@ -138,8 +140,13 @@ export function anthropicAllTools(opts?: ToolsPayloadOptions): Array<{
   description: string
   input_schema: Record<string, unknown>
 }> {
-  void opts
-  return [anthropicAppendMemoryTool(), anthropicReadFileTool(), ...skillDefsToAnthropicTools(getActiveSkillToolDefs())]
+  const coreNames = ['append_memory', 'read_file']
+  const limit = Math.max(0, CAPABILITY_CAPACITY.maxExposedTools - coreNames.length)
+  const skillDefs = selectSkillToolDefs(getActiveSkillToolDefs(), {
+    suppressedToolNames: opts?.suppressedToolNames,
+    limit
+  })
+  return [anthropicAppendMemoryTool(), anthropicReadFileTool(), ...skillDefsToAnthropicTools(skillDefs)]
 }
 
 type OaiMsg = { role: string; content?: unknown }
