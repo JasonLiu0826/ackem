@@ -564,7 +564,14 @@ export async function streamAnthropicMessages(
                 ),
                 taskFrame: userTaskFrame
               },
-              (text) => webContents.send('chat:status', text)
+              (text) => webContents.send('chat:status', text),
+              {
+                turnId: typeof body.turnId === 'string' ? body.turnId : undefined,
+                sessionId: typeof body.sessionId === 'string' ? body.sessionId : 'default',
+                userMessage: userMsg,
+                signal: externalSignal,
+                trigger: 'tool_call'
+              }
             )
             webSearchCompanionReply = presented.companionReply
             toolResults.push({

@@ -272,10 +272,14 @@ export class CapabilityInvoker {
     const acquired = await this.acquireSlot(
       request.capabilityId,
       view.descriptor.limits.concurrency,
-      request.signal
+      combineSignals(request.signal, controller.signal)
     )
-    const abandonBeforeExec = (result: CapabilityInvokeResult): CapabilityInvokeResult => {
-      this.releaseSlot(request.capabilityId, view.descriptor.limits.concurrency)
+    // 只有真正拿到槽位的调用才能释放槽位；排队取消不能释放 owner 的槽
+    const abandonBeforeExec = (
+      result: CapabilityInvokeResult,
+      releaseSlot: boolean
+    ): CapabilityInvokeResult => {
+      if (releaseSlot) this.releaseSlot(request.capabilityId, view.descriptor.limits.concurrency)
       if (dedupeEnabled) {
         this.inFlight.delete(flightKey)
         resolveShared(result)
@@ -284,8 +288,16 @@ export class CapabilityInvoker {
       return result
     }
     if (!acquired) {
+      const timedOut = controller.signal.aborted && !request.signal?.aborted
       return abandonBeforeExec(
-        this.failFor(new Error('调用已取消'), effectiveRequest, 'cancelled', startedAt, auditId)
+        this.failFor(
+          new Error(timedOut ? '执行超时' : '调用已取消'),
+          effectiveRequest,
+          timedOut ? 'timeout' : 'cancelled',
+          startedAt,
+          auditId
+        ),
+        false
       )
     }
     // 获槽后复核：等待期间可能被取消、禁用、撤权或换版
@@ -294,17 +306,20 @@ export class CapabilityInvoker {
     if (!current || current.state.status !== 'active' || currentGate) {
       const code = current ? (currentGate?.code ?? 'capability_unavailable') : 'capability_unavailable'
       return abandonBeforeExec(
-        this.failFor(new Error(currentGate?.message ?? '能力当前不可用'), effectiveRequest, code, startedAt, auditId)
+        this.failFor(new Error(currentGate?.message ?? '能力当前不可用'), effectiveRequest, code, startedAt, auditId),
+        true
       )
     }
     if (request.signal?.aborted) {
       return abandonBeforeExec(
-        this.failFor(new Error('调用已取消'), effectiveRequest, 'cancelled', startedAt, auditId)
+        this.failFor(new Error('调用已取消'), effectiveRequest, 'cancelled', startedAt, auditId),
+        true
       )
     }
     if (controller.signal.aborted) {
       return abandonBeforeExec(
-        this.failFor(new Error('执行超时'), effectiveRequest, 'timeout', startedAt, auditId)
+        this.failFor(new Error('执行超时'), effectiveRequest, 'timeout', startedAt, auditId),
+        true
       )
     }
 
@@ -433,7 +448,7 @@ export class CapabilityInvoker {
         operationHash,
         turnId: request.turnId,
         sessionId: request.sessionId,
-        summary: `${view.descriptor.name} · ${view.descriptor.risk === 'restricted' ? view.descriptor.restrictedCategory ?? 'restricted' : 'restricted'} · ${request.trigger.type}`,
+        summary: formatApprovalSummary(view, request, operationHash),
         expiresAt: new Date(expiresAt).toISOString()
       }
     }
@@ -608,4 +623,34 @@ function deepClone<T>(value: T): T {
   } catch {
     return value
   }
+}
+
+function combineSignals(...signals: Array<AbortSignal | undefined>): AbortSignal | undefined {
+  const active = signals.filter((signal): signal is AbortSignal => Boolean(signal))
+  if (active.length === 0) return undefined
+  if (active.some((signal) => signal.aborted)) return active.find((signal) => signal.aborted)
+  const AbortSignalAny = (AbortSignal as unknown as { any?: (list: AbortSignal[]) => AbortSignal }).any
+  if (typeof AbortSignalAny === 'function') return AbortSignalAny(active)
+  const controller = new AbortController()
+  for (const signal of active) {
+    signal.addEventListener('abort', () => controller.abort(signal.reason), { once: true })
+  }
+  return controller.signal
+}
+
+function formatApprovalSummary(
+  view: CapabilityView,
+  request: CapabilityInvokeRequest,
+  operationHash: string
+): string {
+  const input = isRecord(request.input)
+    ? Object.entries(request.input)
+        .slice(0, 4)
+        .map(([key, value]) => `${key}=${String(value).slice(0, 60)}`)
+        .join(', ')
+    : ''
+  const category = view.descriptor.risk === 'restricted'
+    ? view.descriptor.restrictedCategory ?? 'restricted'
+    : 'restricted'
+  return `${view.descriptor.name} · ${category} · ${request.trigger.detail}${input ? ` · ${input}` : ''} · ${operationHash.slice(0, 8)}`
 }

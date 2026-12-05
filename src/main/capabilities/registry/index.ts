@@ -384,10 +384,11 @@ export class CapabilityRegistry {
       return
     }
     const state = read.kind === 'valid' ? read.state : createDefaultState(fallback!.descriptor, this.now())
+    state.versions = sorted
+    // P1：活动版本目录被移除时，不能保留指向缺失版本的 activeVersion
     if (!state.versions.includes(state.activeVersion)) {
       state.activeVersion = sorted[0] ?? fallback!.version
     }
-    state.versions = sorted
     if (read.kind === 'valid') markAuthorization(state, first.source)
     const active = byVersion.get(state.activeVersion) ?? fallback!
     const key = `${first.source}/${first.slug}`

@@ -11,16 +11,21 @@ interface TurnLedger {
  */
 export class ExecutionLedger {
   private turns = new Map<string, TurnLedger>()
+  private closedTurns = new Set<string>()
 
   beginTurn(turnId: string): void {
+    this.closedTurns.delete(turnId)
     if (!this.turns.has(turnId)) this.turns.set(turnId, { executions: new Map() })
   }
 
   lookup(turnId: string, capabilityId: string, inputHash: string): CapabilityInvokeResult | null {
+    if (this.closedTurns.has(turnId)) return null
     return this.turns.get(turnId)?.executions.get(capabilityId)?.get(inputHash) ?? null
   }
 
   record(turnId: string, capabilityId: string, inputHash: string, result: CapabilityInvokeResult): void {
+    // 轮次关闭后迟到结果不能重建账本
+    if (this.closedTurns.has(turnId)) return
     const turn = this.turns.get(turnId) ?? { executions: new Map() }
     const byHash = turn.executions.get(capabilityId) ?? new Map<string, CapabilityInvokeResult>()
     byHash.set(inputHash, result)
@@ -29,11 +34,13 @@ export class ExecutionLedger {
   }
 
   finishTurn(turnId: string): void {
+    this.closedTurns.add(turnId)
     this.turns.delete(turnId)
   }
 
   clear(): void {
     this.turns.clear()
+    this.closedTurns.clear()
   }
 }
 
