@@ -102,6 +102,7 @@ export async function executeScheduledLegacySkill(
   }
 
   // 未登记能力的过渡回退：仍写审计，便于后续迁移
+  recordLegacyFallback({ site: 'scheduler', ref: String(invocation.skillId ?? 'unknown'), reason: 'card_not_found' })
   const startedAt = Date.now()
   const result = await coordinator.executeSkill(invocation)
   try {
