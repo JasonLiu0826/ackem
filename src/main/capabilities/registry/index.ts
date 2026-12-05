@@ -54,6 +54,7 @@ function createDefaultState(descriptor: CapabilityDescriptor, now: Date): Capabi
     activeVersion: descriptor.version,
     versions: [descriptor.version],
     grantedPermissions: presetGranted ? [...descriptor.permissions] : ([] as CapabilityPermission[]),
+    authorizedBy: presetGranted ? 'builtin-preset' : undefined,
     autoAllow: false,
     useCount: 0,
     installedAt: now.toISOString(),
@@ -267,6 +268,7 @@ export class CapabilityRegistry {
     if (invalid.length > 0) return { error: `能力未声明权限：${invalid.join(', ')}` }
     return this.mutateAndPersist(entry, () => {
       entry.state.grantedPermissions = [...new Set([...entry.state.grantedPermissions, ...permissions])]
+      entry.state.authorizedBy = 'user-grant'
     })
   }
 
@@ -348,6 +350,7 @@ export class CapabilityRegistry {
           : createDefaultState(descriptor, this.now())
     state.versions = sortVersionsDesc([...new Set([...state.versions, descriptor.version])])
     if (!state.versions.includes(state.activeVersion)) state.activeVersion = descriptor.version
+    if (read.kind === 'valid') markAuthorization(state, descriptor.source)
     const entry: RegistryEntry = {
       source: descriptor.source,
       slug: descriptor.slug,
@@ -385,6 +388,7 @@ export class CapabilityRegistry {
       state.activeVersion = sorted[0] ?? fallback!.version
     }
     state.versions = sorted
+    if (read.kind === 'valid') markAuthorization(state, first.source)
     const active = byVersion.get(state.activeVersion) ?? fallback!
     const key = `${first.source}/${first.slug}`
     const entry: RegistryEntry = {
@@ -417,6 +421,7 @@ export class CapabilityRegistry {
       return
     }
     const state = read.kind === 'valid' ? read.state : view.state
+    if (read.kind === 'valid') markAuthorization(state, view.descriptor.source)
     const entry: RegistryEntry = {
       source: view.descriptor.source,
       slug: view.descriptor.slug,
@@ -552,4 +557,13 @@ function createUnreadableState(
 
 function cloneState(state: CapabilityState): CapabilityState {
   return JSON.parse(JSON.stringify(state)) as CapabilityState
+}
+
+function markAuthorization(
+  state: CapabilityState,
+  source: CapabilityDescriptor['source']
+): void {
+  if (state.authorizedBy) return
+  // 旧版本没有授权来源字段：保留既有授权，但标记为迁移来源，便于后续重新确认
+  state.authorizedBy = source === 'builtin' ? 'builtin-preset' : 'legacy-migrated'
 }

@@ -193,6 +193,8 @@ export interface CapabilityState {
   activeVersion: string
   versions: string[]
   grantedPermissions: CapabilityPermission[]
+  /** 授权来源：用于旧版本迁移审计 */
+  authorizedBy?: 'builtin-preset' | 'user-grant' | 'legacy-migrated'
   /** 高风险能力单独放行；仅 restricted 使用 */
   autoAllow: boolean
   lastUsedAt?: string

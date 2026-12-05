@@ -48,6 +48,49 @@ export function isCapabilityExecutionAllowed(extensionId: string): boolean {
   return result.view.state.status === 'active'
 }
 
+/**
+ * 后台/旧技能执行的统一门控桥：
+ * - 先按能力状态 fail-closed
+ * - 执行后写审计（旧实现没有 Invoker 时至少可追溯）
+ * 后续旧 executor 迁移完成后，这里应替换为 Invoker。
+ */
+export async function executeScheduledLegacySkill(
+  coordinator: { executeSkill: (invocation: any) => Promise<{ ok: boolean; output?: string; error?: string }> },
+  invocation: any,
+  dataRoot: string
+): Promise<{ ok: boolean; output?: string; error?: string }> {
+  const registry = currentRegistry
+  let resolvedId = invocation.skillId
+  if (registry) {
+    const resolution = registry.resolveForExecution(invocation.skillId)
+    if (resolution.kind === 'inactive' || resolution.kind === 'ambiguous') {
+      return { ok: false, error: 'capability_unavailable' }
+    }
+    if (resolution.kind === 'active') resolvedId = resolution.view.descriptor.id
+  } else {
+    return { ok: false, error: 'capability_registry_not_ready' }
+  }
+  const startedAt = Date.now()
+  const result = await coordinator.executeSkill(invocation)
+  try {
+    const { appendCapabilityAudit } = await import('./audit')
+    appendCapabilityAudit(dataRoot, {
+      capabilityId: resolvedId,
+      capabilityVersion: registry.get(resolvedId)?.state.activeVersion,
+      turnId: `scheduler:${invocation.skillId}:${startedAt}`,
+      sessionId: '__autonomous__',
+      trigger: { type: 'event', detail: 'scheduler' },
+      ok: result.ok,
+      errorCode: result.ok ? undefined : 'provider_error',
+      durationMs: Date.now() - startedAt,
+      at: new Date().toISOString()
+    })
+  } catch {
+    /* 审计失败不阻塞调度 */
+  }
+  return result
+}
+
 export interface LegacySkillExecutionInput {
   skillId: string
   toolName?: string

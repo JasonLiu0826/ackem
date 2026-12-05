@@ -22,7 +22,7 @@ import { isAttentionBudgetExceeded, loadAttentionBudget } from '../policy/attent
 import { decideToolAction } from '../policy/toolDecider'
 import type { UserHabit } from '../policy/types'
 import { isReminderEnabled } from '../../capabilities/builtin/schedule/reminders'
-import { isCapabilityExecutionAllowed } from '../../capabilities/runtime'
+import { isCapabilityExecutionAllowed, executeScheduledLegacySkill } from '../../capabilities/runtime'
 
 const log = createLogger('dispatch-scheduler')
 
@@ -211,7 +211,7 @@ export async function tickAutonomousDispatch(opts: DispatchSchedulerOptions): Pr
             snapshot
           }
 
-      const result = await opts.coordinator.executeSkill(invocation)
+      const result = await executeScheduledLegacySkill(opts.coordinator, invocation, dataRoot)
       if (result.ok) {
         recordDispatchTrigger(GLOBAL_SESSION, entry.id)
         if (result.output) {
@@ -240,7 +240,7 @@ export async function tickAutonomousDispatch(opts: DispatchSchedulerOptions): Pr
     if (!handler.getProactiveInvocation) continue
     try {
       const invocation = await handler.getProactiveInvocation(snapshot)
-      const result = await opts.coordinator.executeSkill(invocation)
+      const result = await executeScheduledLegacySkill(opts.coordinator, invocation, dataRoot)
       if (result.ok && result.output) {
         recordDispatchTrigger(GLOBAL_SESSION, handler.manifest.id)
         recordProactiveMessage(dataRoot, now)
