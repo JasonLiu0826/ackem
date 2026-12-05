@@ -256,10 +256,18 @@ async function performPlugin(
 
   // 所有 plugin 路径（天气/计时器/通用 dispatch）统一先过能力状态门控
   const capabilityRegistry = getCapabilityRegistry()
-  const gate = capabilityExecutionGate(extensionId, { interactive: true })
-  if (!gate.allowed) {
+  if (!capabilityRegistry) {
     return afterPluginWrite(
-      recordPlugin(port, run, 'failed', gate.reason ?? 'capability_unavailable', 2, 'capability_unavailable'),
+      recordPlugin(port, run, 'failed', 'capability_registry_not_ready', 2, 'capability_unavailable'),
+      '插件未执行',
+      '能力层尚未就绪'
+    )
+  }
+  // 交互入口只做状态门控；权限/动作/审批交给 Invoker 判定
+  const resolution = capabilityRegistry.resolveForExecution(extensionId)
+  if (resolution.kind === 'inactive' || resolution.kind === 'ambiguous') {
+    return afterPluginWrite(
+      recordPlugin(port, run, 'failed', 'capability_unavailable', 2, 'capability_unavailable'),
       '插件未执行',
       '能力当前不可用'
     )
@@ -287,6 +295,15 @@ async function performPlugin(
       notes.push(result.output ?? '')
       return afterPluginWrite(recordPlugin(port, run, 'succeeded', result.output ?? '', 2), '插件已执行')
     }
+    // 没有 Invoker 的旧天气路径也必须先过严格门控
+    const weatherGate = capabilityExecutionGate(extensionId)
+    if (!weatherGate.allowed) {
+      return afterPluginWrite(
+        recordPlugin(port, run, 'failed', weatherGate.reason ?? 'capability_unavailable', 2, 'capability_unavailable'),
+        '插件未执行',
+        '能力未获授权或需要审批'
+      )
+    }
     try {
       const pre = await preExecuteWeatherQuery(input.coordinator, input.userText)
       if (pre?.ok) {
@@ -299,23 +316,21 @@ async function performPlugin(
     }
   }
 
+  // 计时器/旧 handler 在副作用前必须走严格门控（权限 + 受限放行）
+  const strictGate = capabilityExecutionGate(extensionId)
+  if (!strictGate.allowed) {
+    return afterPluginWrite(
+      recordPlugin(port, run, 'failed', strictGate.reason ?? 'capability_unavailable', 2, 'capability_unavailable'),
+      '计时未开始',
+      '能力未获授权或需要审批'
+    )
+  }
   const runtime = startPluginRuntime({
     extensionId,
     tag: plan.tag,
     params: plan.params
   })
   if (runtime.receipt.kind === 'timer_start') {
-    // 计时器能力同样受状态门控（顶部已检查；这里再确认一次，避免 runtime 启动前状态变化）
-    if (capabilityRegistry) {
-      const resolution = capabilityRegistry.resolveForExecution(extensionId)
-      if (resolution.kind === 'inactive' || resolution.kind === 'ambiguous') {
-        return afterPluginWrite(
-          recordPlugin(port, run, 'failed', '能力不可用', 2, 'capability_unavailable'),
-          '计时未开始',
-          '能力当前不可用'
-        )
-      }
-    }
     if (!runtime.ok) {
       const note = runtime.note ?? '计时未开始'
       return afterPluginWrite(recordPlugin(port, run, 'failed', note, 2, 'timer_start_failed'), '计时未能开始', note)

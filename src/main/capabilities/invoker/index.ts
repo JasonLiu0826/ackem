@@ -156,6 +156,23 @@ export class CapabilityInvoker {
     return [...this.approvals.entries()].map(([approvalId, pending]) => this.toApprovalRequest(approvalId, pending))
   }
 
+  /** 审批恢复写入聊天历史时需要的原始会话/轮次上下文。 */
+  getApprovalContext(approvalId: string): {
+    sessionId: string
+    turnId: string
+    summary: string
+    capabilityId: string
+  } | null {
+    const pending = this.approvals.get(approvalId)
+    if (!pending) return null
+    return {
+      sessionId: pending.request.sessionId,
+      turnId: pending.request.turnId,
+      summary: pending.summary,
+      capabilityId: pending.capabilityId
+    }
+  }
+
   /** 单次审批：allow=true 立即恢复原调用并执行；allow=false 丢弃。 */
   async approve(approvalId: string, allow: boolean): Promise<CapabilityInvokeResult | { error: string }> {
     if (typeof allow !== 'boolean') return { error: 'allow 必须是布尔值' }

@@ -2,6 +2,7 @@ import { BrowserWindow, ipcMain } from 'electron'
 import type { CapabilityPermission, CapabilityView } from '../../shared/capabilities'
 import { getCapabilityInvoker, getCapabilityRegistry } from '../capabilities/runtime'
 import { CapabilityCandidateStore } from '../capabilities/candidates'
+import { appendUnifiedChatMessage } from '../chat/unifiedChatHistory'
 
 type SetStatusInput = { id: string; status: 'active' | 'suspended' | 'disabled' }
 
@@ -103,7 +104,8 @@ export function registerCapabilityIpc(): void {
       if (untrusted) return { ok: false, error: untrusted }
       const registry = getCapabilityRegistry()
       if (!registry) return { ok: false, error: '能力注册表尚未就绪' }
-      const result = await registry.setAutoAllow(String(input?.id ?? ''), Boolean(input?.autoAllow))
+      if (typeof input?.autoAllow !== 'boolean') return { ok: false, error: 'autoAllow 必须是布尔值' }
+      const result = await registry.setAutoAllow(String(input?.id ?? ''), input.autoAllow)
       if ('error' in result) return { ok: false, error: result.error }
       return { ok: true, view: result }
     }
@@ -123,7 +125,37 @@ export function registerCapabilityIpc(): void {
       const invoker = getCapabilityInvoker()
       if (!invoker) return { ok: false, error: '能力执行器尚未就绪' }
       if (typeof input?.allow !== 'boolean') return { ok: false, error: 'allow 必须是布尔值' }
-      const result = await invoker.approve(String(input?.approvalId ?? ''), input.allow)
+      const approvalId = String(input?.approvalId ?? '')
+      const context = invoker.getApprovalContext(approvalId)
+      const result = await invoker.approve(approvalId, input.allow)
+      if (context) {
+        const dataRoot = getCapabilityRegistry()?.dataRootDir()
+        if (dataRoot) {
+          try {
+            const content =
+              'error' in result
+                ? `审批失败：${result.error}`
+                : result.ok
+                  ? `已执行：${result.output ?? '完成'}`
+                  : `未执行：${result.errorMessage ?? result.errorCode ?? '已拒绝'}`
+            const succeeded = !('error' in result) && result.ok
+            appendUnifiedChatMessage(
+              dataRoot,
+              {
+                role: 'assistant',
+                content,
+                replyId: `approval-${approvalId}`,
+                turnId: context.turnId,
+                origin: 'action_result',
+                actionStatus: succeeded ? 'succeeded' : 'failed'
+              },
+              context.sessionId
+            )
+          } catch {
+            /* 历史写回失败不影响审批结果 */
+          }
+        }
+      }
       if ('error' in result) return { ok: false, error: result.error }
       return { ok: result.ok, result }
     }

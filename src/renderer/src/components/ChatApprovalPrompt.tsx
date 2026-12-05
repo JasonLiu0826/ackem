@@ -13,6 +13,7 @@ interface ResultItem {
 export function ChatApprovalPrompt(): JSX.Element | null {
   const [prompts, setPrompts] = useState<Prompt[]>([])
   const [results, setResults] = useState<ResultItem[]>([])
+  const [submitting, setSubmitting] = useState<string[]>([])
 
   useEffect(() => {
     const off = window.ackem.onApprovalRequired?.((approval) => {
@@ -28,20 +29,26 @@ export function ChatApprovalPrompt(): JSX.Element | null {
   if (prompts.length === 0 && results.length === 0) return null
 
   const decide = async (prompt: Prompt, allow: boolean): Promise<void> => {
-    const response = await window.ackem.capabilities.approve(prompt.approvalId, allow)
-    let text: string
-    if (!response.ok && !response.result) {
-      text = `审批失败：${response.error ?? '未知错误'}`
-    } else if (response.result?.ok) {
-      text = `已执行：${response.result.output ?? '完成'}`
-    } else {
-      text = `未执行：${response.result?.errorMessage ?? response.result?.errorCode ?? '已拒绝'}`
+    if (submitting.includes(prompt.approvalId)) return
+    setSubmitting((prev) => [...prev, prompt.approvalId])
+    try {
+      const response = await window.ackem.capabilities.approve(prompt.approvalId, allow)
+      let text: string
+      if (!response.ok && !response.result) {
+        text = `审批失败：${response.error ?? '未知错误'}`
+      } else if (response.result?.ok) {
+        text = `已执行：${response.result.output ?? '完成'}`
+      } else {
+        text = `未执行：${response.result?.errorMessage ?? response.result?.errorCode ?? '已拒绝'}`
+      }
+      setResults((prev) => [
+        ...prev,
+        { approvalId: prompt.approvalId, sessionId: prompt.sessionId, text }
+      ])
+      setPrompts((prev) => prev.filter((item) => item.approvalId !== prompt.approvalId))
+    } finally {
+      setSubmitting((prev) => prev.filter((id) => id !== prompt.approvalId))
     }
-    setResults((prev) => [
-      ...prev,
-      { approvalId: prompt.approvalId, sessionId: prompt.sessionId, text }
-    ])
-    setPrompts((prev) => prev.filter((item) => item.approvalId !== prompt.approvalId))
   }
 
   return (
@@ -59,14 +66,16 @@ export function ChatApprovalPrompt(): JSX.Element | null {
           <div className="mt-2 flex gap-2">
             <button
               type="button"
-              className="rounded bg-amber-600 px-3 py-1 text-white"
+              className="rounded bg-amber-600 px-3 py-1 text-white disabled:opacity-50"
+              disabled={submitting.includes(prompt.approvalId)}
               onClick={() => void decide(prompt, true)}
             >
-              允许一次
+              {submitting.includes(prompt.approvalId) ? '提交中…' : '允许一次'}
             </button>
             <button
               type="button"
-              className="rounded border border-line px-3 py-1"
+              className="rounded border border-line px-3 py-1 disabled:opacity-50"
+              disabled={submitting.includes(prompt.approvalId)}
               onClick={() => void decide(prompt, false)}
             >
               拒绝
