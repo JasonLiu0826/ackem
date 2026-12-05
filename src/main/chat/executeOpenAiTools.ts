@@ -5,7 +5,7 @@ import type { PrefetchedFact } from '../memory/ingest'
 import type { UserTaskFrame } from '../../shared/taskFrame'
 import { executeToolCall } from '../engine/actionExecutor'
 import {
-  executeSkillToolCall,
+  executeSkillToolCallDetailed,
   isSkillToolName
 } from '../chatSkillTools'
 import { runIntentAwareSearchPresentation } from '../extensions/plugins/builtin/knowledge-presentation/presentation/intentAwareWebSearchPresentation'
@@ -186,11 +186,23 @@ export async function executeOpenAiToolBatch(args: {
           writes.push(presented.memoryWrite)
         } else {
           args.webContents.send('chat:status', skillToolActivityLabel(tc.name))
-          const content = await executeSkillToolCall(tc.name, parsed, args.userMsg, {
+          const detailed = await executeSkillToolCallDetailed(tc.name, parsed, args.userMsg, {
             turnId: args.turnId,
             sessionId: args.sessionId,
             exposedToolNames: args.exposedToolNames
           })
+          if (detailed?.approvalRequest) {
+            args.webContents.send('chat:approval-required', {
+              ...detailed.approvalRequest,
+              turnId: args.turnId,
+              sessionId: args.sessionId
+            })
+          }
+          const content = detailed
+            ? detailed.ok
+              ? detailed.output
+              : `执行失败：${detailed.error ?? '能力执行失败'}`
+            : null
           toolResults.push({
             name: tc.name,
             content: content ?? `Skill「${tc.name}」无返回`

@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto'
 import type { ExtensionsCoordinator } from '../extensions/coordinator'
 import type { EngineSnapshot } from '../extensions/protocols'
 import { executeDispatchedExtension } from '../extensions/dispatch/dispatchExecutor'
-import { getCapabilityInvoker, getCapabilityRegistry } from '../capabilities/runtime'
+import { getCapabilityInvoker, getCapabilityRegistry, capabilityExecutionGate } from '../capabilities/runtime'
 import { isWeatherQuery } from '../extensions/skills/builtin/tool/weather-sense/weatherIntent'
 import { preExecuteWeatherQuery } from '../extensions/skills/builtin/tool/weather-sense/weatherPreExecute'
 import { abortCodeSession, createCodeSession, enqueueCodeFollow, startChatStream } from '../ackemcode/client'
@@ -256,15 +256,13 @@ async function performPlugin(
 
   // 所有 plugin 路径（天气/计时器/通用 dispatch）统一先过能力状态门控
   const capabilityRegistry = getCapabilityRegistry()
-  if (capabilityRegistry) {
-    const resolution = capabilityRegistry.resolveForExecution(extensionId)
-    if (resolution.kind === 'inactive' || resolution.kind === 'ambiguous') {
-      return afterPluginWrite(
-        recordPlugin(port, run, 'failed', '能力不可用', 2, 'capability_unavailable'),
-        '插件未执行',
-        '能力当前不可用'
-      )
-    }
+  const gate = capabilityExecutionGate(extensionId)
+  if (!gate.allowed) {
+    return afterPluginWrite(
+      recordPlugin(port, run, 'failed', gate.reason ?? 'capability_unavailable', 2, 'capability_unavailable'),
+      '插件未执行',
+      '能力当前不可用'
+    )
   }
 
   if (isWeatherQuery(input.userText) && /weather/i.test(extensionId) && input.coordinator) {

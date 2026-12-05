@@ -121,6 +121,8 @@ export interface SkillResult {
   events: ExtensionEvent[]
   /** 执行耗时毫秒 */
   durationMs: number
+  /** 高风险能力需要单次审批时返回 */
+  approvalRequest?: import('../../../shared/capabilities').ApprovalRequest
 }
 
 // ═══════════════════════════════════════════════════════════════

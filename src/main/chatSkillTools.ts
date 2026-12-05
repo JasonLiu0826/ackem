@@ -153,7 +153,8 @@ export async function executeSkillToolCallDetailed(
         error: result.errorMessage ?? result.errorCode ?? '能力执行失败',
         injectToContext: false,
         events: [],
-        durationMs: result.durationMs
+        durationMs: result.durationMs,
+        approvalRequest: result.approvalRequest
       }
     }
   }

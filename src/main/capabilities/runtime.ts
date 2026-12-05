@@ -38,14 +38,27 @@ export function setCapabilityInvoker(invoker: CapabilityInvoker | null): void {
  * 若某旧能力被统一卡片覆盖（legacyId/legacyIds），以卡片状态为准；
  * 未被覆盖的能力默认允许（保持旧行为）。
  */
-export function isCapabilityExecutionAllowed(extensionId: string): boolean {
+/** 后台/旧入口的统一执行门控：状态 + 权限 + 高风险放行。 */
+export function capabilityExecutionGate(extensionId: string): { allowed: boolean; reason?: string } {
   const registry = currentRegistry
   // P0：注册表未就绪时 fail-closed，后台/旧入口不得默认放行
-  if (!registry) return false
+  if (!registry) return { allowed: false, reason: 'capability_registry_not_ready' }
   const result = registry.lookup(extensionId)
-  if (result.kind === 'ambiguous') return false
-  if (result.kind === 'missing') return true
-  return result.view.state.status === 'active'
+  if (result.kind === 'ambiguous') return { allowed: false, reason: 'capability_ambiguous' }
+  if (result.kind === 'missing') return { allowed: true }
+  const view = result.view
+  if (view.state.status !== 'active') return { allowed: false, reason: 'capability_inactive' }
+  const granted = new Set(view.state.grantedPermissions)
+  const missing = view.descriptor.permissions.filter((permission) => !granted.has(permission))
+  if (missing.length > 0) return { allowed: false, reason: 'permission_denied' }
+  if (view.descriptor.risk === 'restricted' && !view.state.autoAllow) {
+    return { allowed: false, reason: 'approval_required' }
+  }
+  return { allowed: true }
+}
+
+export function isCapabilityExecutionAllowed(extensionId: string): boolean {
+  return capabilityExecutionGate(extensionId).allowed
 }
 
 /**
@@ -62,10 +75,9 @@ export async function executeScheduledLegacySkill(
   const registry = currentRegistry
   let resolvedId = invocation.skillId
   if (registry) {
+    const gate = capabilityExecutionGate(invocation.skillId)
+    if (!gate.allowed) return { ok: false, error: gate.reason ?? 'capability_unavailable' }
     const resolution = registry.resolveForExecution(invocation.skillId)
-    if (resolution.kind === 'inactive' || resolution.kind === 'ambiguous') {
-      return { ok: false, error: 'capability_unavailable' }
-    }
     if (resolution.kind === 'active') resolvedId = resolution.view.descriptor.id
   } else {
     return { ok: false, error: 'capability_registry_not_ready' }

@@ -332,6 +332,22 @@ export class CapabilityInvoker {
         true
       )
     }
+    // 写操作：排队期间 owner 可能已超时并留下“结果未知”，获槽后必须再查一次
+    if (this.isWriteCapability(view)) {
+      const unknown = this.unknownWrites.get(writeKey)
+      if (unknown) {
+        return abandonBeforeExec(
+          this.failFor(
+            new Error('上一次写入结果未知，已阻止重复提交；请先确认外部状态'),
+            effectiveRequest,
+            'timeout',
+            startedAt,
+            auditId
+          ),
+          true
+        )
+      }
+    }
     if (request.signal?.aborted) {
       return abandonBeforeExec(
         this.failFor(new Error('调用已取消'), effectiveRequest, 'cancelled', startedAt, auditId),

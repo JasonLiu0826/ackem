@@ -1,9 +1,18 @@
-import { ipcMain } from 'electron'
+import { BrowserWindow, ipcMain } from 'electron'
 import type { CapabilityPermission, CapabilityView } from '../../shared/capabilities'
 import { getCapabilityInvoker, getCapabilityRegistry } from '../capabilities/runtime'
 import { CapabilityCandidateStore } from '../capabilities/candidates'
 
 type SetStatusInput = { id: string; status: 'active' | 'suspended' | 'disabled' }
+
+/** 只接受应用窗口（file:// 或 dev localhost）发起的变更；拒绝其他 webContents。 */
+function assertTrustedSender(event: Electron.IpcMainInvokeEvent): string | null {
+  const win = BrowserWindow.fromWebContents(event.sender)
+  if (!win) return 'untrusted sender'
+  const url = event.senderFrame?.url ?? win.webContents.getURL()
+  const trusted = url.startsWith('file://') || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(url)
+  return trusted ? null : 'untrusted sender'
+}
 
 export function registerCapabilityIpc(): void {
   ipcMain.handle('capabilities:list', (): CapabilityView[] => getCapabilityRegistry()?.list() ?? [])
@@ -23,7 +32,9 @@ export function registerCapabilityIpc(): void {
     }
   })
 
-  ipcMain.handle('capabilities:set-status', async (_event, input: SetStatusInput) => {
+  ipcMain.handle('capabilities:set-status', async (event, input: SetStatusInput) => {
+    const untrusted = assertTrustedSender(event)
+    if (untrusted) return { ok: false, error: untrusted }
     const registry = getCapabilityRegistry()
     if (!registry) return { ok: false, error: '能力注册表尚未就绪' }
     const id = String(input?.id ?? '')
@@ -39,7 +50,9 @@ export function registerCapabilityIpc(): void {
     return { ok: true, view: result }
   })
 
-  ipcMain.handle('capabilities:rollback', async (_event, input: { id: string; version: string }) => {
+  ipcMain.handle('capabilities:rollback', async (event, input: { id: string; version: string }) => {
+    const untrusted = assertTrustedSender(event)
+    if (untrusted) return { ok: false, error: untrusted }
     const registry = getCapabilityRegistry()
     if (!registry) return { ok: false, error: '能力注册表尚未就绪' }
     const result = await registry.rollback(String(input?.id ?? ''), String(input?.version ?? ''))
@@ -49,7 +62,9 @@ export function registerCapabilityIpc(): void {
 
   ipcMain.handle(
     'capabilities:grant-permissions',
-    async (_event, input: { id: string; permissions: CapabilityPermission[] }) => {
+    async (event, input: { id: string; permissions: CapabilityPermission[] }) => {
+      const untrusted = assertTrustedSender(event)
+      if (untrusted) return { ok: false, error: untrusted }
       const registry = getCapabilityRegistry()
       if (!registry) return { ok: false, error: '能力注册表尚未就绪' }
       const result = await registry.grantPermissions(
@@ -63,7 +78,9 @@ export function registerCapabilityIpc(): void {
 
   ipcMain.handle(
     'capabilities:revoke-permissions',
-    async (_event, input: { id: string; permissions: CapabilityPermission[] }) => {
+    async (event, input: { id: string; permissions: CapabilityPermission[] }) => {
+      const untrusted = assertTrustedSender(event)
+      if (untrusted) return { ok: false, error: untrusted }
       const registry = getCapabilityRegistry()
       if (!registry) return { ok: false, error: '能力注册表尚未就绪' }
       const result = await registry.revokePermissions(
@@ -77,7 +94,9 @@ export function registerCapabilityIpc(): void {
 
   ipcMain.handle(
     'capabilities:set-auto-allow',
-    async (_event, input: { id: string; autoAllow: boolean }) => {
+    async (event, input: { id: string; autoAllow: boolean }) => {
+      const untrusted = assertTrustedSender(event)
+      if (untrusted) return { ok: false, error: untrusted }
       const registry = getCapabilityRegistry()
       if (!registry) return { ok: false, error: '能力注册表尚未就绪' }
       const result = await registry.setAutoAllow(String(input?.id ?? ''), Boolean(input?.autoAllow))
@@ -92,7 +111,9 @@ export function registerCapabilityIpc(): void {
 
   ipcMain.handle(
     'capabilities:approve',
-    async (_event, input: { approvalId: string; allow: boolean }) => {
+    async (event, input: { approvalId: string; allow: boolean }) => {
+      const untrusted = assertTrustedSender(event)
+      if (untrusted) return { ok: false, error: untrusted }
       const invoker = getCapabilityInvoker()
       if (!invoker) return { ok: false, error: '能力执行器尚未就绪' }
       if (typeof input?.allow !== 'boolean') return { ok: false, error: 'allow 必须是布尔值' }
@@ -110,7 +131,9 @@ export function registerCapabilityIpc(): void {
 
   ipcMain.handle(
     'capabilities:add-candidate',
-    (_event, input: { title: string; description?: string; domain?: string; reason?: string }) => {
+    (event, input: { title: string; description?: string; domain?: string; reason?: string }) => {
+      const untrusted = assertTrustedSender(event)
+      if (untrusted) return { ok: false, error: untrusted }
       const registry = getCapabilityRegistry()
       if (!registry) return { ok: false, error: '能力注册表尚未就绪' }
       try {
@@ -125,9 +148,11 @@ export function registerCapabilityIpc(): void {
   ipcMain.handle(
     'capabilities:update-candidate',
     (
-      _event,
+      event,
       input: { id: string; status?: 'new' | 'accepted' | 'rejected'; description?: string; domain?: string }
     ) => {
+      const untrusted = assertTrustedSender(event)
+      if (untrusted) return { ok: false, error: untrusted }
       const registry = getCapabilityRegistry()
       if (!registry) return { ok: false, error: '能力注册表尚未就绪' }
       const result = new CapabilityCandidateStore(registry.dataRootDir()).update(

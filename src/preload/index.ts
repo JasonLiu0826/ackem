@@ -740,6 +740,15 @@ contextBridge.exposeInMainWorld('ackem', {
     ipcRenderer.removeAllListeners('chat:error')
     ipcRenderer.on('chat:error', (_e, err: string) => fn(modelDisplayMessage(err)))
   },
+  onApprovalRequired: (
+    fn: (approval: import('../shared/capabilities').ApprovalRequest & {
+      turnId?: string
+      sessionId?: string
+    }) => void
+  ) => {
+    ipcRenderer.removeAllListeners('chat:approval-required')
+    ipcRenderer.on('chat:approval-required', (_e, approval) => fn(approval))
+  },
   onDispatchProactive: (fn: (payload: { extensionId: string; message: string }) => void) => {
     ipcRenderer.removeAllListeners('dispatch:proactive')
     ipcRenderer.on('dispatch:proactive', (_e, payload) => fn(payload))

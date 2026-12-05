@@ -1118,6 +1118,12 @@ export type AckemApi = {
     }) => void
   ) => void
   onChatError: (fn: (err: string) => void) => void
+  onApprovalRequired?: (
+    fn: (approval: import('../../shared/capabilities').ApprovalRequest & {
+      turnId?: string
+      sessionId?: string
+    }) => void
+  ) => void
   onMcEvent: (fn: (payload: { event: unknown; reaction: unknown }) => void) => void
   onMcBotDebug: (fn: (snapshot: McBotDebugSnapshot) => void) => void
   onWindowFocused: (fn: () => void) => void

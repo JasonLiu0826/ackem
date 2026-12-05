@@ -5,7 +5,7 @@ import type { SkillResult } from '../skills/types'
 import { recordDispatchTrigger } from './dispatchSession'
 import { publishExtensionTriggeredById } from '../../extensionTriggerBus'
 import { notifyExtensionInvoke } from '../extensionInvokeToast'
-import { getCapabilityInvoker, getCapabilityRegistry } from '../../capabilities/runtime'
+import { getCapabilityInvoker, getCapabilityRegistry, isCapabilityExecutionAllowed } from '../../capabilities/runtime'
 
 function resolveSkillContextInjection(result: SkillResult): string | undefined {
   const fromEvent = result.events.find(
@@ -99,7 +99,13 @@ export async function executeDispatchedExtension(
         }
       }
     }
-    // not_found 或 legacy-secondary：允许走旧实现（未迁移/合并的旧技能）
+        // not_found 或 legacy-secondary：允许走旧实现（未迁移/合并的旧技能）
+    if (resolution.kind === 'active' && resolution.via === 'legacy-secondary') {
+      // 旧别名执行同样必须过权限/风险门控
+      if (!isCapabilityExecutionAllowed(extensionId)) {
+        return { events: [], ok: false, errorCode: 'capability_unavailable' }
+      }
+    }
   }
 
   const skillHandler = coordinator.getSkillHandler(extensionId)
