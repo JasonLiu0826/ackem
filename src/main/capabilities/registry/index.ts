@@ -117,7 +117,41 @@ export class CapabilityRegistry {
       this.registerLegacyEntry(legacy)
     }
 
+    this.applyIdleSuspension()
     this.emit()
+  }
+
+  dataRootDir(): string {
+    return this.dataRoot
+  }
+
+  /**
+   * P2：30 天未使用的 Work/Community 能力自动挂起。
+   * 核心 builtin 不自动挂起；返回本轮挂起数量。
+   */
+  applyIdleSuspension(days = 30): number {
+    const cutoff = this.now().getTime() - days * 24 * 60 * 60 * 1000
+    let suspended = 0
+    for (const entry of this.entries.values()) {
+      if (entry.descriptor.source === 'builtin') continue
+      if (entry.state.status !== 'active') continue
+      const stamp = entry.state.lastUsedAt ?? entry.state.installedAt
+      const time = Date.parse(stamp)
+      if (!Number.isFinite(time) || time > cutoff) continue
+      entry.state.status = 'suspended'
+      entry.state.lastError = `超过 ${days} 天未使用，已自动挂起`
+      entry.view = toCapabilityView(entry.descriptor, entry.state)
+      try {
+        this.persist(entry, true)
+        suspended += 1
+      } catch {
+        // 持久化失败则保持 active，避免只改内存导致 UI 与磁盘不一致
+        entry.state.status = 'active'
+        entry.state.lastError = undefined
+        entry.view = toCapabilityView(entry.descriptor, entry.state)
+      }
+    }
+    return suspended
   }
 
   list(): CapabilityView[] {

@@ -428,6 +428,19 @@ export type AckemApi = {
       result?: import('../../shared/capabilities').CapabilityInvokeResult
       error?: string
     }>
+    candidates: (status?: string) => Promise<import('../../shared/capabilities').CapabilityIdea[]>
+    addCandidate: (input: {
+      title: string
+      description?: string
+      domain?: string
+      reason?: string
+    }) => Promise<{ ok: boolean; candidate?: import('../../shared/capabilities').CapabilityIdea; error?: string }>
+    updateCandidate: (input: {
+      id: string
+      status?: 'new' | 'accepted' | 'rejected'
+      description?: string
+      domain?: string
+    }) => Promise<{ ok: boolean; candidate?: import('../../shared/capabilities').CapabilityIdea; error?: string }>
     onChanged: (fn: (views: import('../../shared/capabilities').CapabilityView[]) => void) => () => void
   }
   getDataRoot: () => Promise<{ path: string; relativePath: string; mode: string; databasePath: string }>

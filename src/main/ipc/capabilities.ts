@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import type { CapabilityPermission, CapabilityView } from '../../shared/capabilities'
 import { getCapabilityInvoker, getCapabilityRegistry } from '../capabilities/runtime'
+import { CapabilityCandidateStore } from '../capabilities/candidates'
 
 type SetStatusInput = { id: string; status: 'active' | 'suspended' | 'disabled' }
 
@@ -97,6 +98,43 @@ export function registerCapabilityIpc(): void {
       const result = await invoker.approve(String(input?.approvalId ?? ''), Boolean(input?.allow))
       if ('error' in result) return { ok: false, error: result.error }
       return { ok: result.ok, result }
+    }
+  )
+
+  ipcMain.handle('capabilities:candidates', (_event, status?: string) => {
+    const registry = getCapabilityRegistry()
+    if (!registry) return []
+    return new CapabilityCandidateStore(registry.dataRootDir()).list(status as never)
+  })
+
+  ipcMain.handle(
+    'capabilities:add-candidate',
+    (_event, input: { title: string; description?: string; domain?: string; reason?: string }) => {
+      const registry = getCapabilityRegistry()
+      if (!registry) return { ok: false, error: '能力注册表尚未就绪' }
+      try {
+        const candidate = new CapabilityCandidateStore(registry.dataRootDir()).add(input)
+        return { ok: true, candidate }
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : String(error) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'capabilities:update-candidate',
+    (
+      _event,
+      input: { id: string; status?: 'new' | 'accepted' | 'rejected'; description?: string; domain?: string }
+    ) => {
+      const registry = getCapabilityRegistry()
+      if (!registry) return { ok: false, error: '能力注册表尚未就绪' }
+      const result = new CapabilityCandidateStore(registry.dataRootDir()).update(
+        String(input?.id ?? ''),
+        { status: input.status, description: input.description, domain: input.domain }
+      )
+      if ('error' in result) return { ok: false, error: result.error }
+      return { ok: true, candidate: result }
     }
   )
 }

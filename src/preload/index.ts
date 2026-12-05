@@ -1,4 +1,4 @@
-﻿import { modelDisplayMessage } from '../shared/models/errorMessage'
+import { modelDisplayMessage } from '../shared/models/errorMessage'
 import type { ThemeSettings, ThemeSnapshot } from '../shared/uiTheme'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { AppSettings, PresetGender } from '../shared/types'
@@ -1112,6 +1112,22 @@ contextBridge.exposeInMainWorld('ackem', {
       allow: boolean
     ): Promise<{ ok: boolean; result?: import('../shared/capabilities').CapabilityInvokeResult; error?: string }> =>
       ipcRenderer.invoke('capabilities:approve', { approvalId, allow }),
+    candidates: (status?: string): Promise<import('../shared/capabilities').CapabilityIdea[]> =>
+      ipcRenderer.invoke('capabilities:candidates', status),
+    addCandidate: (input: {
+      title: string
+      description?: string
+      domain?: string
+      reason?: string
+    }): Promise<{ ok: boolean; candidate?: import('../shared/capabilities').CapabilityIdea; error?: string }> =>
+      ipcRenderer.invoke('capabilities:add-candidate', input),
+    updateCandidate: (input: {
+      id: string
+      status?: 'new' | 'accepted' | 'rejected'
+      description?: string
+      domain?: string
+    }): Promise<{ ok: boolean; candidate?: import('../shared/capabilities').CapabilityIdea; error?: string }> =>
+      ipcRenderer.invoke('capabilities:update-candidate', input),
     onChanged: (fn: (views: import('../shared/capabilities').CapabilityView[]) => void) => {
       const listener = (_event: Electron.IpcRendererEvent, views: import('../shared/capabilities').CapabilityView[]) => fn(views)
       ipcRenderer.on('capabilities:changed', listener)
