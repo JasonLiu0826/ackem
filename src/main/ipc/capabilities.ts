@@ -1,22 +1,20 @@
-import { BrowserWindow, ipcMain } from 'electron'
+import { ipcMain } from 'electron'
 import type { CapabilityPermission, CapabilityView } from '../../shared/capabilities'
+import { getMainWindowRef } from '../uiWindow'
 import { getCapabilityInvoker, getCapabilityRegistry } from '../capabilities/runtime'
 import { CapabilityCandidateStore } from '../capabilities/candidates'
 import { appendUnifiedChatMessage } from '../chat/unifiedChatHistory'
 
 type SetStatusInput = { id: string; status: 'active' | 'suspended' | 'disabled' }
 
-/** 只接受应用主窗口主 frame 发起的调用；拒绝缺失 frame 或非应用入口。 */
+/** 只接受应用唯一主聊天窗口的主 frame；其他窗口/子 frame 一律拒绝。 */
 function assertTrustedSender(event: Electron.IpcMainInvokeEvent): string | null {
+  const main = getMainWindowRef()
+  if (!main || main.isDestroyed()) return 'untrusted sender'
+  if (event.sender !== main.webContents) return 'untrusted sender'
   const frame = event.senderFrame
-  if (!frame) return 'untrusted sender'
-  const win = BrowserWindow.fromWebContents(event.sender)
-  if (!win || win.webContents.mainFrame !== frame) return 'untrusted sender'
-  const url = frame.url
-  const trusted =
-    (url.startsWith('file://') && /(?:^|\/)index\.html(?:[?#]|$)/.test(url)) ||
-    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/(?:[?#].*)?$/.test(url)
-  return trusted ? null : 'untrusted sender'
+  if (!frame || frame !== main.webContents.mainFrame) return 'untrusted sender'
+  return null
 }
 
 export function registerCapabilityIpc(): void {

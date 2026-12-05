@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ApprovalRequest } from '../../../shared/capabilities'
 
 type Prompt = ApprovalRequest & { turnId?: string; sessionId?: string }
@@ -14,6 +14,7 @@ export function ChatApprovalPrompt(): JSX.Element | null {
   const [prompts, setPrompts] = useState<Prompt[]>([])
   const [results, setResults] = useState<ResultItem[]>([])
   const [submitting, setSubmitting] = useState<string[]>([])
+  const submittingRef = useRef<string[]>([])
 
   useEffect(() => {
     const off = window.ackem.onApprovalRequired?.((approval) => {
@@ -26,10 +27,40 @@ export function ChatApprovalPrompt(): JSX.Element | null {
     return off
   }, [])
 
+  // 搜索/Anthropic/路由派发等入口不保证发事件；轮询待审批列表兜底
+  useEffect(() => {
+    let alive = true
+    const load = async (): Promise<void> => {
+      try {
+        const list = await window.ackem.capabilities.approvals()
+        if (!alive) return
+        setPrompts((prev) => {
+          const known = new Map(prev.map((item) => [item.approvalId, item]))
+          for (const approval of list) {
+            if (!known.has(approval.approvalId)) known.set(approval.approvalId, approval as Prompt)
+          }
+          const pendingIds = new Set(list.map((item) => item.approvalId))
+          return [...known.values()].filter(
+            (item) => pendingIds.has(item.approvalId) || submittingRef.current.includes(item.approvalId)
+          )
+        })
+      } catch {
+        /* ignore polling errors */
+      }
+    }
+    const timer = window.setInterval(() => void load(), 3000)
+    void load()
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [])
+
   if (prompts.length === 0 && results.length === 0) return null
 
   const decide = async (prompt: Prompt, allow: boolean): Promise<void> => {
     if (submitting.includes(prompt.approvalId)) return
+    submittingRef.current = [...submittingRef.current, prompt.approvalId]
     setSubmitting((prev) => [...prev, prompt.approvalId])
     try {
       const response = await window.ackem.capabilities.approve(prompt.approvalId, allow)
@@ -47,6 +78,7 @@ export function ChatApprovalPrompt(): JSX.Element | null {
       ])
       setPrompts((prev) => prev.filter((item) => item.approvalId !== prompt.approvalId))
     } finally {
+      submittingRef.current = submittingRef.current.filter((id) => id !== prompt.approvalId)
       setSubmitting((prev) => prev.filter((id) => id !== prompt.approvalId))
     }
   }
