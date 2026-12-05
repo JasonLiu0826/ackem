@@ -5,6 +5,7 @@ import {
 } from '../extensions/openforu/surface/surfaceWidgetRuntime'
 import { pickSlots } from './residualSlots'
 import { resetLastPlugin } from './pinnedSlot'
+import { capabilityExecutionGate } from '../capabilities/runtime'
 
 export type PluginStartResult = {
   ok: boolean
@@ -47,6 +48,17 @@ export function isTimerStartInput(input: {
 }): boolean {
   const slots = pickSlots(input.params)
   return input.tag === 'time' || durationOf(slots) != null
+}
+
+/** 计时器启动判定：非计时请求不拦截；计时请求必须在启动前通过严格门控。 */
+export function timerStartDecision(input: {
+  extensionId: string
+  tag?: string | null
+  params?: Record<string, unknown>
+}): { timer: boolean; allowed: boolean; reason?: string } {
+  if (!isTimerStartInput(input)) return { timer: false, allowed: true }
+  const gate = capabilityExecutionGate(input.extensionId)
+  return { timer: true, allowed: gate.allowed, reason: gate.reason }
 }
 
 export function startPluginRuntime(input: {
