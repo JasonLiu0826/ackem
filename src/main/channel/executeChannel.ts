@@ -1,13 +1,12 @@
+import { getCapabilityInvoker, getCapabilityRegistry } from '../capabilities/runtime'
 import {trustedFrom,toReceiptEvent} from '../ackemcode/receiptProjection'
 import type { ChannelPlan } from '../../shared/channelPlan'
 import {randomUUID} from 'node:crypto'
 import type { ExtensionsCoordinator } from '../extensions/coordinator'
 import type { EngineSnapshot } from '../extensions/protocols'
 import { executeDispatchedExtension } from '../extensions/dispatch/dispatchExecutor'
-import { getCapabilityInvoker, getCapabilityRegistry, capabilityExecutionGate } from '../capabilities/runtime'
 import { recordLegacyFallback } from '../capabilities/legacyFallback'
 import { isWeatherQuery } from '../extensions/skills/builtin/tool/weather-sense/weatherIntent'
-import { preExecuteWeatherQuery } from '../extensions/skills/builtin/tool/weather-sense/weatherPreExecute'
 import { timerStartDecision } from './pluginRuntime'
 import { abortCodeSession, createCodeSession, enqueueCodeFollow, startChatStream } from '../ackemcode/client'
 import type { AgentEvent } from '../ackemcode/protocol'
@@ -298,87 +297,50 @@ async function performPlugin(
       return afterPluginWrite(recordPlugin(port, run, 'succeeded', result.output ?? '', 2), '插件已执行')
     }
     // 没有 Invoker 的旧天气路径也必须先过严格门控
-    if (resolution?.kind === 'active') {
-      return afterPluginWrite(
-        recordPlugin(port, run, 'failed', 'capability_invoker_not_ready', 2, 'capability_unavailable'),
-        'plugin not executed',
-        'capability invoker not ready'
-      )
-    }
-    recordLegacyFallback({ site: 'channel-weather', ref: extensionId, reason: 'card_not_found' })
-    const weatherGate = capabilityExecutionGate(extensionId)
-    if (!weatherGate.allowed) {
-      return afterPluginWrite(
-        recordPlugin(port, run, 'failed', weatherGate.reason ?? 'capability_unavailable', 2, 'capability_unavailable'),
-        '插件未执行',
-        '能力未获授权或需要审批'
-      )
-    }
-    try {
-      const pre = await preExecuteWeatherQuery(input.coordinator, input.userText)
-      if (pre?.ok) {
-        notes.push(pre.summary)
-        return afterPluginWrite(recordPlugin(port, run, 'succeeded', pre.summary, 2), '插件已执行')
-      }
-    } catch (e) {
-      const message = e instanceof Error ? e.message : String(e)
-      return afterPluginWrite(recordPlugin(port, run, 'failed', message, 2, 'plugin_failed'), '插件已执行', message)
-    }
+    recordLegacyFallback({ site: 'channel-weather', ref: extensionId, reason: 'capability_unmapped' })
+    return afterPluginWrite(
+      recordPlugin(port, run, 'failed', 'capability_unavailable', 2, 'capability_unavailable'),
+      'plugin not executed',
+      'capability unavailable'
+    )
   }
 
   const timerDecision = timerStartDecision({ extensionId, tag: plan.tag, params: plan.params })
   if (timerDecision.timer) {
-    if (!timerDecision.allowed) {
-      return afterPluginWrite(
-        recordPlugin(port, run, 'failed', timerDecision.reason ?? 'capability_unavailable', 2, 'capability_unavailable'),
-        'timer not started',
-        'capability not authorized or approval required'
-      )
-    }
     const invoker = getCapabilityInvoker()
     const resolution = capabilityRegistry.resolveForExecution(extensionId)
-    if (invoker && resolution.kind === 'active') {
-      const invoked = await invoker.invokeLegacy({
-        extensionId,
-        turnId: input.turnId ?? ('timer:' + input.chatSessionId + ':' + Date.now()),
-        sessionId: input.chatSessionId,
-        trigger: { type: 'explicit', detail: 'timer_start' },
-        input: plan.params ?? {},
-        executor: async () => {
-          recordLegacyFallback({ site: 'channel-timer', ref: extensionId, reason: 'card_not_found' })
-    const runtime = startPluginRuntime({ extensionId, tag: plan.tag, params: plan.params })
-          if (runtime.receipt.kind !== 'timer_start') return { output: runtime.note }
-          if (!runtime.ok) throw new Error(runtime.note ?? 'timer start failed')
-          return { output: runtime.note, data: { runtime } }
-        }
-      })
-      if (!invoked.ok) {
-        return afterPluginWrite(
-          recordPlugin(port, run, 'failed', invoked.errorMessage ?? 'timer failed', 2, invoked.errorCode ?? 'timer_start_failed'),
-          'timer not started',
-          invoked.errorMessage ?? 'timer start failed'
-        )
-      }
-      if (invoked.output) notes.push(invoked.output)
-      return {}
-    }
-    if (resolution.kind === 'active') {
+    if (!invoker || resolution.kind !== 'active') {
+      recordLegacyFallback({ site: 'channel-timer', ref: extensionId, reason: resolution.kind === 'active' ? 'invoker_not_ready' : 'capability_unmapped' })
       return afterPluginWrite(
-        recordPlugin(port, run, 'failed', 'capability_invoker_not_ready', 2, 'capability_unavailable'),
+        recordPlugin(port, run, 'failed', 'capability_unavailable', 2, 'capability_unavailable'),
         'timer not started',
-        'capability invoker not ready'
+        'capability unavailable'
       )
     }
-    // Transitional fallback: unmigrated timer capability, strict gate already applied above
-    recordLegacyFallback({ site: 'channel-timer', ref: extensionId, reason: 'card_not_found' })
-    const runtime = startPluginRuntime({ extensionId, tag: plan.tag, params: plan.params })
-    if (!runtime.ok) {
-      const note = runtime.note ?? 'timer start failed'
-      return afterPluginWrite(recordPlugin(port, run, 'failed', note, 2, 'timer_start_failed'), 'timer failed', note)
+    const invoked = await invoker.invokeLegacy({
+      extensionId,
+      turnId: input.turnId ?? ('timer:' + input.chatSessionId + ':' + Date.now()),
+      sessionId: input.chatSessionId,
+      trigger: { type: 'explicit', detail: 'timer_start' },
+      input: plan.params ?? {},
+      executor: async () => {
+        const runtime = startPluginRuntime({ extensionId, tag: plan.tag, params: plan.params })
+        if (runtime.receipt.kind !== 'timer_start') return { output: runtime.note }
+        if (!runtime.ok) throw new Error(runtime.note ?? 'timer start failed')
+        return { output: runtime.note, data: { runtime } }
+      }
+    })
+    if (!invoked.ok) {
+      return afterPluginWrite(
+        recordPlugin(port, run, 'failed', invoked.errorMessage ?? 'timer failed', 2, invoked.errorCode ?? 'timer_start_failed'),
+        'timer not started',
+        invoked.errorMessage ?? 'timer start failed'
+      )
     }
-    if (runtime.note) notes.push(runtime.note)
+    if (invoked.output) notes.push(invoked.output)
     return {}
   }
+
 
   try {
     const exec = await executeDispatchedExtension(

@@ -304,12 +304,8 @@ async function runCompanionTurnInner(
             return { output: block.summary }
           }
         })
-        if (!weatherMapped.ok && (weatherMapped.error === 'capability_unmapped' || weatherMapped.error === 'capability_invoker_not_ready')) recordLegacyFallback({ site: 'channel-weather', ref: 'ackem/weather-sense@0.0.1', reason: weatherMapped.error })
-        const weatherFallback =
-          weatherMapped.error === 'capability_unmapped' || weatherMapped.error === 'capability_invoker_not_ready'
-            ? await preExecuteWeatherQuery(extCoordinator, userText)
-            : null
-        const weatherBlock = weatherMapped.ok ? weatherMapped.output : weatherFallback?.summary
+        if (!weatherMapped.ok) recordLegacyFallback({ site: 'channel-weather', ref: 'ackem/weather-sense@0.0.1', reason: weatherMapped.error ?? 'failed' })
+        const weatherBlock = weatherMapped.ok ? weatherMapped.output : undefined
         if (weatherBlock) psycheBlock += `\n\n${weatherBlock}`
       }
     } catch (e) {
@@ -334,12 +330,8 @@ async function runCompanionTurnInner(
               return { output: block }
             }
           })
-          if (!webMapped.ok && (webMapped.error === 'capability_unmapped' || webMapped.error === 'capability_invoker_not_ready')) recordLegacyFallback({ site: 'channel-web-search', ref: 'ackem/web-search@1.0.0', reason: webMapped.error })
-          const webBlock = webMapped.ok
-            ? webMapped.output
-            : webMapped.error === 'capability_unmapped' || webMapped.error === 'capability_invoker_not_ready'
-              ? await preExecuteWebSearch(extCoordinator, userText, recentMessages)
-              : undefined
+          if (!webMapped.ok) recordLegacyFallback({ site: 'channel-web-search', ref: 'ackem/web-search@1.0.0', reason: webMapped.error ?? 'failed' })
+          const webBlock = webMapped.ok ? webMapped.output : undefined
           if (webBlock) psycheBlock += `\n\n${webBlock}`
         }
       } catch (e) {

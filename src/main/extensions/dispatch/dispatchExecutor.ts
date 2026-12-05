@@ -139,7 +139,10 @@ export async function executeDispatchedExtension(
       }
     }
 
-  if (capabilityRegistry) recordLegacyFallback({ site: 'dispatch', ref: extensionId, reason: 'card_not_found' })
+  if (capabilityRegistry) {
+    recordLegacyFallback({ site: 'dispatch', ref: extensionId, reason: 'capability_unmapped' })
+    return { events: [], ok: false, errorCode: 'capability_unavailable' }
+  }
   const skillHandler = coordinator.getSkillHandler(extensionId)
   if (skillHandler) {
     const result = await coordinator.skills.execute({

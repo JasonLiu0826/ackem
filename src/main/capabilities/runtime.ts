@@ -102,25 +102,8 @@ export async function executeScheduledLegacySkill(
   }
 
   // 未登记能力的过渡回退：仍写审计，便于后续迁移
-  recordLegacyFallback({ site: 'scheduler', ref: String(invocation.skillId ?? 'unknown'), reason: 'card_not_found' })
-  const startedAt = Date.now()
-  const result = await coordinator.executeSkill(invocation)
-  try {
-    const { appendCapabilityAudit } = await import('./audit')
-    appendCapabilityAudit(dataRoot, {
-      capabilityId: invocation.skillId,
-      turnId: `scheduler:${invocation.skillId}:${startedAt}`,
-      sessionId: '__autonomous__',
-      trigger: { type: 'event', detail: 'scheduler' },
-      ok: result.ok,
-      errorCode: result.ok ? undefined : 'provider_error',
-      durationMs: Date.now() - startedAt,
-      at: new Date().toISOString()
-    })
-  } catch {
-    /* 审计失败不阻塞调度 */
-  }
-  return result
+  recordLegacyFallback({ site: 'scheduler', ref: String(invocation.skillId ?? 'unknown'), reason: 'capability_unmapped' })
+  return { ok: false, error: 'capability_unmapped' }
 }
 
 /** 供渠道/旧入口调用的受治理 legacy 执行；未映射或 Invoker 未就绪返回可识别错误，由调用方决定是否过渡回退。 */
@@ -289,9 +272,6 @@ export async function bootCapabilityRegistry(input: {
   return { registry, invoker }
 }
 
-function inferenceSafeRef(value: unknown): string {
-  return typeof value === 'string' && value.length > 0 ? value : '(unknown)'
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)

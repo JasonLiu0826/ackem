@@ -169,7 +169,13 @@ export async function executeSkillToolCallDetailed(
   // 过渡回退：能力卡片未登记（not_found）时才走旧路径
   if (!coordinator) return null
 
-  if (registry) recordLegacyFallback({ site: 'chat-tool', ref: toolName, reason: 'card_not_found' })
+  if (registry) {
+    recordLegacyFallback({ site: 'chat-tool', ref: toolName, reason: 'capability_unmapped' })
+    return {
+      ok: false, output: '', error: '未登记的能力，已拒绝执行',
+      injectToContext: false, events: [], durationMs: 0
+    }
+  }
   const handler = coordinator.skills.findByFunctionName(toolName)
   if (!handler) {
     if (toolName === 'web_search') {
