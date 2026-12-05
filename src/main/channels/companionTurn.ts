@@ -36,6 +36,7 @@ import { maybeRunCodeTask } from '../ackemcode/dispatch'
 import { getExtensionsCoordinator } from '../extensions/runtime'
 import { preExecuteWeatherQuery } from '../extensions/skills/builtin/tool/weather-sense/weatherPreExecute'
 import { preExecuteWebSearch } from '../extensions/skills/builtin/tool/web-search/preExecute'
+import { invokeMappedLegacy } from '../capabilities/runtime'
 import { PRIMARY_AGENT_ID, sessionIdForAgent } from '../social/agents/agentPaths'
 import { isPrimaryCompanion, isSocialMember } from '../social/agents/guards'
 import { withAgentContext } from '../social/agents/withAgentContext'
@@ -290,7 +291,23 @@ async function runCompanionTurnInner(
     try {
       const extCoordinator = getExtensionsCoordinator()
       if (extCoordinator) {
-        const weatherBlock = await preExecuteWeatherQuery(extCoordinator, userText)
+        const weatherMapped = await invokeMappedLegacy({
+          extensionId: 'ackem/weather-sense@0.0.1',
+          turnId,
+          sessionId,
+          trigger: { type: 'event', detail: 'channel:weather' },
+          input: {},
+          executor: async () => {
+            const block = await preExecuteWeatherQuery(extCoordinator, userText)
+            if (!block) throw new Error('no weather result')
+            return { output: block.summary }
+          }
+        })
+        const weatherFallback =
+          weatherMapped.error === 'capability_unmapped' || weatherMapped.error === 'capability_invoker_not_ready'
+            ? await preExecuteWeatherQuery(extCoordinator, userText)
+            : null
+        const weatherBlock = weatherMapped.ok ? weatherMapped.output : weatherFallback?.summary
         if (weatherBlock) psycheBlock += `\n\n${weatherBlock}`
       }
     } catch (e) {
@@ -302,7 +319,24 @@ async function runCompanionTurnInner(
       try {
         const extCoordinator = getExtensionsCoordinator()
         if (extCoordinator) {
-          const webBlock = await preExecuteWebSearch(extCoordinator, userText, recentMessages)
+          const webMapped = await invokeMappedLegacy({
+            extensionId: 'ackem/web-search@1.0.0',
+            turnId,
+            sessionId,
+            trigger: { type: 'keyword', detail: 'channel:qq-search' },
+            userMessage: userText,
+            input: {},
+            executor: async () => {
+              const block = await preExecuteWebSearch(extCoordinator, userText, recentMessages)
+              if (!block) throw new Error('no web result')
+              return { output: block }
+            }
+          })
+          const webBlock = webMapped.ok
+            ? webMapped.output
+            : webMapped.error === 'capability_unmapped' || webMapped.error === 'capability_invoker_not_ready'
+              ? await preExecuteWebSearch(extCoordinator, userText, recentMessages)
+              : undefined
           if (webBlock) psycheBlock += `\n\n${webBlock}`
         }
       } catch (e) {

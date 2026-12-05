@@ -94,7 +94,13 @@ export async function executeSkillToolCallDetailed(
   }
 
   // P0-A：统一按 toolName 解析任意状态；卡片存在但非 active 必须拒绝，禁止回退旧执行
-  if (coordinator && registry && context?.turnId) {
+  if (coordinator && registry) {
+    if (!context?.turnId) {
+      return {
+        ok: false, output: '', error: '缺少轮次上下文，已拒绝执行',
+        injectToContext: false, events: [], durationMs: 0
+      }
+    }
     const resolution = registry.resolveForExecution(toolName)
     if (resolution.kind === 'ambiguous') {
       return {

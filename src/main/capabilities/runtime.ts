@@ -83,7 +83,8 @@ export async function executeScheduledLegacySkill(
 
   const invoker = currentInvoker
   const lookup = registry.lookup(invocation.skillId)
-  if (invoker && lookup.kind === 'found') {
+  if (lookup.kind === 'found') {
+    if (!invoker) return { ok: false, error: 'capability_invoker_not_ready' }
     const result = await invoker.invokeLegacy({
       extensionId: invocation.skillId,
       turnId: `scheduler:${invocation.skillId}:${Date.now()}`,
@@ -118,6 +119,35 @@ export async function executeScheduledLegacySkill(
     /* 审计失败不阻塞调度 */
   }
   return result
+}
+
+/** 供渠道/旧入口调用的受治理 legacy 执行；未映射或 Invoker 未就绪返回可识别错误，由调用方决定是否过渡回退。 */
+export async function invokeMappedLegacy(input: {
+  extensionId: string
+  turnId: string
+  sessionId: string
+  trigger: { type: 'explicit' | 'keyword' | 'semantic' | 'tool_call' | 'event'; detail: string }
+  userMessage?: string
+  input?: unknown
+  executor: CapabilityExecutor
+}): Promise<{ ok: boolean; output?: string; error?: string }> {
+  if (!currentRegistry || !currentInvoker) {
+    return { ok: false, error: 'capability_invoker_not_ready' }
+  }
+  const gate = capabilityExecutionGate(input.extensionId)
+  if (!gate.allowed) return { ok: false, error: gate.reason ?? 'capability_unavailable' }
+  const lookup = currentRegistry.lookup(input.extensionId)
+  if (lookup.kind !== 'found') return { ok: false, error: 'capability_unmapped' }
+  const result = await currentInvoker.invokeLegacy({
+    extensionId: input.extensionId,
+    turnId: input.turnId,
+    sessionId: input.sessionId,
+    trigger: input.trigger,
+    userMessage: input.userMessage,
+    input: input.input,
+    executor: input.executor
+  })
+  return { ok: result.ok, output: result.output, error: result.errorMessage }
 }
 
 export interface LegacySkillExecutionInput {

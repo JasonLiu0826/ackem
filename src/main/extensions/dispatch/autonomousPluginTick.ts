@@ -30,7 +30,8 @@ export async function tickAutonomousPluginEntry(
     const registry = getCapabilityRegistry()
     const lookup = registry?.lookup(entry.id)
     let ok = false
-    if (invoker && lookup?.kind === 'found') {
+    if (lookup?.kind === 'found') {
+      if (!invoker) return false
       const result = await invoker.invokeLegacy({
         extensionId: entry.id,
         turnId: `plugin-tick:${entry.id}:${now}`,

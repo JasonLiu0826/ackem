@@ -132,9 +132,8 @@ export async function executeDispatchedExtension(
           if (ownsTurn) capabilityInvoker.finishTurn(effectiveTurnId)
         }
       }
-      if (!isCapabilityExecutionAllowed(extensionId)) {
-        return { events: [], ok: false, errorCode: 'capability_unavailable' }
-      }
+      // 有卡片但 Invoker 未就绪：拒绝，禁止回退旧 handler
+      return { events: [], ok: false, errorCode: 'capability_unavailable' }
     }
       }
     }

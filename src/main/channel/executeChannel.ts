@@ -297,6 +297,13 @@ async function performPlugin(
       return afterPluginWrite(recordPlugin(port, run, 'succeeded', result.output ?? '', 2), '插件已执行')
     }
     // 没有 Invoker 的旧天气路径也必须先过严格门控
+    if (resolution?.kind === 'active') {
+      return afterPluginWrite(
+        recordPlugin(port, run, 'failed', 'capability_invoker_not_ready', 2, 'capability_unavailable'),
+        'plugin not executed',
+        'capability invoker not ready'
+      )
+    }
     const weatherGate = capabilityExecutionGate(extensionId)
     if (!weatherGate.allowed) {
       return afterPluginWrite(
@@ -352,7 +359,14 @@ async function performPlugin(
       if (invoked.output) notes.push(invoked.output)
       return {}
     }
-    // Transitional fallback: no invoker ready, strict gate already applied above
+    if (resolution.kind === 'active') {
+      return afterPluginWrite(
+        recordPlugin(port, run, 'failed', 'capability_invoker_not_ready', 2, 'capability_unavailable'),
+        'timer not started',
+        'capability invoker not ready'
+      )
+    }
+    // Transitional fallback: unmigrated timer capability, strict gate already applied above
     const runtime = startPluginRuntime({ extensionId, tag: plan.tag, params: plan.params })
     if (!runtime.ok) {
       const note = runtime.note ?? 'timer start failed'
