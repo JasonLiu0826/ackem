@@ -7,6 +7,7 @@ import { executeDispatchedExtension } from '../extensions/dispatch/dispatchExecu
 import { getCapabilityInvoker, getCapabilityRegistry, capabilityExecutionGate } from '../capabilities/runtime'
 import { isWeatherQuery } from '../extensions/skills/builtin/tool/weather-sense/weatherIntent'
 import { preExecuteWeatherQuery } from '../extensions/skills/builtin/tool/weather-sense/weatherPreExecute'
+import { isTimerStartInput } from './pluginRuntime'
 import { abortCodeSession, createCodeSession, enqueueCodeFollow, startChatStream } from '../ackemcode/client'
 import type { AgentEvent } from '../ackemcode/protocol'
 import type { ActionRun, ActionStatus, MemoryRecordResult, TrustedHostReceipt } from '../memory/contracts.js'
@@ -316,14 +317,17 @@ async function performPlugin(
     }
   }
 
-  // 计时器/旧 handler 在副作用前必须走严格门控（权限 + 受限放行）
-  const strictGate = capabilityExecutionGate(extensionId)
-  if (!strictGate.allowed) {
-    return afterPluginWrite(
-      recordPlugin(port, run, 'failed', strictGate.reason ?? 'capability_unavailable', 2, 'capability_unavailable'),
-      '计时未开始',
-      '能力未获授权或需要审批'
-    )
+  // 只有真正要启动计时器的请求才做严格门控；普通派发交给 Invoker 判断动作权限/审批
+  const timerLike = isTimerStartInput({ extensionId, tag: plan.tag, params: plan.params })
+  if (timerLike) {
+    const strictGate = capabilityExecutionGate(extensionId)
+    if (!strictGate.allowed) {
+      return afterPluginWrite(
+        recordPlugin(port, run, 'failed', strictGate.reason ?? 'capability_unavailable', 2, 'capability_unavailable'),
+        '计时未开始',
+        '能力未获授权或需要审批'
+      )
+    }
   }
   const runtime = startPluginRuntime({
     extensionId,

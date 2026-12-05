@@ -128,7 +128,8 @@ export function registerCapabilityIpc(): void {
       const approvalId = String(input?.approvalId ?? '')
       const context = invoker.getApprovalContext(approvalId)
       const result = await invoker.approve(approvalId, input.allow)
-      if (context) {
+      // 只有审批真正终结（凭据已消费）才写终态回执；校验失败/可重试错误留在审批条
+      if (context && !('error' in result)) {
         const dataRoot = getCapabilityRegistry()?.dataRootDir()
         if (dataRoot) {
           try {

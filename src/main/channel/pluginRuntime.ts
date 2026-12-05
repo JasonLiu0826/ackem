@@ -39,6 +39,16 @@ function durationOf(params: Record<string, unknown>): number | undefined {
 }
 
 /** 把计划槽落到计时器。没有 Surface 窗口也能先挂号再开始。 */
+/** 是否是“启动计时器”类请求；只有命中时才需要启动前严格门控。 */
+export function isTimerStartInput(input: {
+  extensionId: string
+  tag?: string | null
+  params?: Record<string, unknown>
+}): boolean {
+  const slots = pickSlots(input.params)
+  return input.tag === 'time' || durationOf(slots) != null
+}
+
 export function startPluginRuntime(input: {
   extensionId: string
   tag?: string | null
