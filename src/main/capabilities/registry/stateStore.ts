@@ -86,9 +86,13 @@ export class CapabilityStateStore {
     this.pending.delete(this.key(source, slug))
   }
 
-  /** 高频更新（lastUsedAt 等）延迟批量落盘。 */
+  /** 高频更新（lastUsedAt 等）延迟批量落盘；保存快照，避免后续事务修改同一对象。 */
   scheduleWrite(source: string, slug: string, state: CapabilityState): void {
-    this.pending.set(this.key(source, slug), { source, slug, state })
+    this.pending.set(this.key(source, slug), {
+      source,
+      slug,
+      state: JSON.parse(JSON.stringify(state)) as CapabilityState
+    })
   }
 
   /** 批量刷盘：失败项保留，下次继续重试。返回本轮成功/失败数量。 */

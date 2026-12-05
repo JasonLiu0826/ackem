@@ -39,7 +39,7 @@ export class CapabilityInvoker {
   private executors = new Map<string, CapabilityExecutor>()
   private executorSlugs = new Map<string, CapabilityExecutor>()
   private activeExecutions = new Map<string, number>()
-  private waiters = new Map<string, Array<() => void>>()
+  private waiters = new Map<string, Array<{ grant: () => void; cancel: () => void }>>()
   private ledger = new ExecutionLedger()
   private inFlight = new Map<string, Promise<CapabilityInvokeResult>>()
   private approvals = new Map<string, PendingApproval>()
@@ -69,19 +69,45 @@ export class CapabilityInvoker {
     return parsed ? this.executorSlugs.get(`${parsed.source}/${parsed.slug}`) : undefined
   }
 
-  private async acquireSlot(capabilityId: string, limit?: number): Promise<void> {
-    if (!limit || limit <= 0) return
+  /**
+   * 获取并发槽位。返回 false 表示排队期间已取消，调用方必须放弃执行。
+   * 槽位交接时保持 active 计数不变（不递增），避免交班后计数泄漏。
+   */
+  private async acquireSlot(
+    capabilityId: string,
+    limit?: number,
+    signal?: AbortSignal
+  ): Promise<boolean> {
+    if (!limit || limit <= 0) return !signal?.aborted
+    if (signal?.aborted) return false
     const active = this.activeExecutions.get(capabilityId) ?? 0
     if (active < limit) {
       this.activeExecutions.set(capabilityId, active + 1)
-      return
+      return true
     }
-    await new Promise<void>((resolve) => {
+    return new Promise<boolean>((resolve) => {
       const queue = this.waiters.get(capabilityId) ?? []
-      queue.push(() => {
-        this.activeExecutions.set(capabilityId, (this.activeExecutions.get(capabilityId) ?? 0) + 1)
-        resolve()
-      })
+      let settled = false
+      const waiter = {
+        grant: () => {
+          if (settled) return
+          settled = true
+          signal?.removeEventListener('abort', onAbort)
+          resolve(true)
+        },
+        cancel: () => {
+          if (settled) return
+          settled = true
+          const list = this.waiters.get(capabilityId) ?? []
+          const index = list.indexOf(waiter)
+          if (index >= 0) list.splice(index, 1)
+          if (list.length === 0) this.waiters.delete(capabilityId)
+          resolve(false)
+        }
+      }
+      const onAbort = () => waiter.cancel()
+      signal?.addEventListener('abort', onAbort, { once: true })
+      queue.push(waiter)
       this.waiters.set(capabilityId, queue)
     })
   }
@@ -90,7 +116,9 @@ export class CapabilityInvoker {
     if (!limit || limit <= 0) return
     const next = this.waiters.get(capabilityId)?.shift()
     if (next) {
-      next()
+      if ((this.waiters.get(capabilityId)?.length ?? 0) === 0) this.waiters.delete(capabilityId)
+      // 交班：active 计数保持不变，槽位直接转给下一个等待者
+      next.grant()
       return
     }
     const active = this.activeExecutions.get(capabilityId) ?? 0
@@ -121,11 +149,12 @@ export class CapabilityInvoker {
 
   /** 单次审批：allow=true 立即恢复原调用并执行；allow=false 丢弃。 */
   async approve(approvalId: string, allow: boolean): Promise<CapabilityInvokeResult | { error: string }> {
+    if (typeof allow !== 'boolean') return { error: 'allow 必须是布尔值' }
     this.pruneExpiredApprovals()
     const pending = this.approvals.get(approvalId)
     if (!pending) return { error: '审批请求不存在或已过期' }
-    this.approvals.delete(approvalId)
     if (!allow) {
+      this.approvals.delete(approvalId)
       return {
         ok: false,
         errorCode: 'permission_denied',
@@ -133,6 +162,19 @@ export class CapabilityInvoker {
         durationMs: 0
       }
     }
+    // 批准前复核：能力仍 active、版本未变、实际参数哈希一致（防止换版/换参后复用一个旧批准）
+    const current = this.options.registry.resolve(pending.request.capabilityId)
+    if (!current || current.state.status !== 'active') {
+      return { error: '能力已不可用，请重新发起操作' }
+    }
+    if (current.state.activeVersion !== pending.capabilityVersion) {
+      return { error: '能力版本已变更，请重新发起操作' }
+    }
+    const currentHash = hashInvokeInput(normalizeEffectiveInput(current, pending.request))
+    if (currentHash !== pending.operationHash) {
+      return { error: '操作参数已变更，请重新发起操作' }
+    }
+    this.approvals.delete(approvalId)
     return this.invokeInternal(pending.request, true, approvalId)
   }
 
@@ -211,7 +253,44 @@ export class CapabilityInvoker {
     }
 
     // 先登记 in-flight，再等待并发槽位，避免同参并发窗口内出现两个 owner
-    await this.acquireSlot(request.capabilityId, view.descriptor.limits.concurrency)
+    const acquired = await this.acquireSlot(
+      request.capabilityId,
+      view.descriptor.limits.concurrency,
+      request.signal
+    )
+    const abandonBeforeExec = (result: CapabilityInvokeResult): CapabilityInvokeResult => {
+      this.releaseSlot(request.capabilityId, view.descriptor.limits.concurrency)
+      if (dedupeEnabled) {
+        this.inFlight.delete(flightKey)
+        resolveShared(result)
+      }
+      this.emitAudit(effectiveRequest, result, auditId, view)
+      return result
+    }
+    if (!acquired) {
+      return abandonBeforeExec(
+        this.failFor(new Error('调用已取消'), effectiveRequest, 'cancelled', startedAt, auditId)
+      )
+    }
+    // 获槽后复核：等待期间可能被取消、禁用、撤权或换版
+    const current = this.options.registry.resolve(request.capabilityId)
+    const currentGate = current ? this.checkGates(current) : null
+    if (!current || current.state.status !== 'active' || currentGate) {
+      const code = current ? (currentGate?.code ?? 'capability_unavailable') : 'capability_unavailable'
+      return abandonBeforeExec(
+        this.failFor(new Error(currentGate?.message ?? '能力当前不可用'), effectiveRequest, code, startedAt, auditId)
+      )
+    }
+    if (request.signal?.aborted) {
+      return abandonBeforeExec(
+        this.failFor(new Error('调用已取消'), effectiveRequest, 'cancelled', startedAt, auditId)
+      )
+    }
+    if (controller.signal.aborted) {
+      return abandonBeforeExec(
+        this.failFor(new Error('执行超时'), effectiveRequest, 'timeout', startedAt, auditId)
+      )
+    }
 
     let result: CapabilityInvokeResult
     try {
@@ -312,7 +391,7 @@ export class CapabilityInvoker {
     const approvalId = randomUUID()
     const expiresAt = this.now().getTime() + APPROVAL_TTL_MS
     this.approvals.set(approvalId, {
-      request: { ...request, signal: undefined },
+      request: { ...request, signal: undefined, input: deepClone(request.input) },
       capabilityId: view.descriptor.id,
       capabilityVersion: view.state.activeVersion,
       operationHash,
@@ -499,4 +578,12 @@ function clampOutput(output: string | undefined, maxChars?: number): string | un
   const marker = '\n…（输出已截断）'
   if (maxChars <= marker.length) return output.slice(0, maxChars)
   return `${output.slice(0, maxChars - marker.length)}${marker}`
+}
+
+function deepClone<T>(value: T): T {
+  try {
+    return JSON.parse(JSON.stringify(value)) as T
+  } catch {
+    return value
+  }
 }

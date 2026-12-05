@@ -95,7 +95,8 @@ export function registerCapabilityIpc(): void {
     async (_event, input: { approvalId: string; allow: boolean }) => {
       const invoker = getCapabilityInvoker()
       if (!invoker) return { ok: false, error: '能力执行器尚未就绪' }
-      const result = await invoker.approve(String(input?.approvalId ?? ''), Boolean(input?.allow))
+      if (typeof input?.allow !== 'boolean') return { ok: false, error: 'allow 必须是布尔值' }
+      const result = await invoker.approve(String(input?.approvalId ?? ''), input.allow)
       if ('error' in result) return { ok: false, error: result.error }
       return { ok: result.ok, result }
     }
