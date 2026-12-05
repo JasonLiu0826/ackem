@@ -12,10 +12,16 @@ interface TurnLedger {
 export class ExecutionLedger {
   private turns = new Map<string, TurnLedger>()
   private closedTurns = new Set<string>()
+  private closedOrder: string[] = []
+  private static readonly MAX_CLOSED = 1000
 
+  /** 新一轮：若该 turn 已关闭，保持关闭；调用方应使用新 turnId。 */
   beginTurn(turnId: string): void {
-    this.closedTurns.delete(turnId)
     if (!this.turns.has(turnId)) this.turns.set(turnId, { executions: new Map() })
+  }
+
+  isClosed(turnId: string): boolean {
+    return this.closedTurns.has(turnId)
   }
 
   lookup(turnId: string, capabilityId: string, inputHash: string): CapabilityInvokeResult | null {
@@ -34,13 +40,21 @@ export class ExecutionLedger {
   }
 
   finishTurn(turnId: string): void {
-    this.closedTurns.add(turnId)
+    if (!this.closedTurns.has(turnId)) {
+      this.closedTurns.add(turnId)
+      this.closedOrder.push(turnId)
+      while (this.closedOrder.length > ExecutionLedger.MAX_CLOSED) {
+        const oldest = this.closedOrder.shift()
+        if (oldest) this.closedTurns.delete(oldest)
+      }
+    }
     this.turns.delete(turnId)
   }
 
   clear(): void {
     this.turns.clear()
     this.closedTurns.clear()
+    this.closedOrder = []
   }
 }
 

@@ -93,6 +93,8 @@ export async function orchestrateChannelTurn(args: {
   recentMessages?: Array<{ role: string; content: string }>
   dataRoot: string
   sessionId: string
+  /** 能力执行使用的聊天会话；与引擎会话（记忆/关系/历史）分离 */
+  capabilitySessionId?: string
   chatTurn: BeginChatTurnResult
   surface: ChatSurface
   revision: string
@@ -191,7 +193,7 @@ export async function orchestrateChannelTurn(args: {
     const exec = await executeChannel({
       plan,
       userText: text,
-      chatSessionId: sessionId,
+      chatSessionId: args.capabilitySessionId ?? sessionId,
       coordinator: extCoordinator,
       snapshot: engineSnap,
       dataRoot: root,

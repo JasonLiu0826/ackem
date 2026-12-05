@@ -403,6 +403,10 @@ export function registerChatIpc(): void {
       PRIMARY_AGENT_ID,
       async () => {
     const sessionId = engineSessionId()
+    const capabilitySessionId =
+      typeof args.sessionId === 'string' && args.sessionId.trim()
+        ? args.sessionId
+        : sessionId
     const chatTurn = beginChatTurn({
       dataRoot: root,
       sessionId,
@@ -549,6 +553,7 @@ export function registerChatIpc(): void {
       recentMessages: args.recentMessages,
       dataRoot: root,
       sessionId,
+      capabilitySessionId,
       chatTurn,
       surface: interactionSurface === 'weixin' ? 'weixin' : 'desktop',
       revision,

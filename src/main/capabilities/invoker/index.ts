@@ -18,6 +18,7 @@ interface PendingApproval {
   capabilityId: string
   capabilityVersion: string
   operationHash: string
+  summary: string
   expiresAt: number
   approved: boolean
 }
@@ -43,6 +44,7 @@ export class CapabilityInvoker {
   private ledger = new ExecutionLedger()
   private inFlight = new Map<string, Promise<CapabilityInvokeResult>>()
   private approvals = new Map<string, PendingApproval>()
+  private unknownWrites = new Map<string, { at: number; result: CapabilityInvokeResult }>()
   private readonly now: () => Date
 
   constructor(private readonly options: CapabilityInvokerOptions) {
@@ -206,6 +208,9 @@ export class CapabilityInvoker {
     if (request.signal?.aborted) {
       return this.fail(request, 'cancelled', '调用已取消', startedAt, auditId)
     }
+    if (this.ledger.isClosed(request.turnId)) {
+      return this.fail(request, 'internal', '轮次已关闭，请使用新的 turnId 重新发起', startedAt, auditId)
+    }
 
     const view = this.options.registry.resolve(request.capabilityId)
     if (!view) return this.fail(request, 'capability_unavailable', '能力不存在或未启用', startedAt, auditId)
@@ -217,6 +222,21 @@ export class CapabilityInvoker {
     const effectiveInput = normalizeEffectiveInput(view, request)
     const effectiveRequest: CapabilityInvokeRequest = { ...request, input: effectiveInput }
     const inputHash = hashInvokeInput(effectiveInput)
+
+    // 写操作结果未知时禁止自动重试，避免底层副作用未停止时重复提交
+    const writeKey = `${request.capabilityId}|${inputHash}`
+    if (this.isWriteCapability(view)) {
+      const unknown = this.unknownWrites.get(writeKey)
+      if (unknown) {
+        return this.fail(
+          effectiveRequest,
+          'timeout',
+          '上一次写入结果未知，已阻止重复提交；请先确认外部状态或重启后再试',
+          startedAt,
+          auditId
+        )
+      }
+    }
 
     // P1：输入 schema 与触发权威校验（fail-closed）
     const schemaError = validateInput(view.descriptor.input, effectiveInput)
@@ -279,6 +299,8 @@ export class CapabilityInvoker {
       result: CapabilityInvokeResult,
       releaseSlot: boolean
     ): CapabilityInvokeResult => {
+      clearTimeout(timer)
+      request.signal?.removeEventListener('abort', onAbort)
       if (releaseSlot) this.releaseSlot(request.capabilityId, view.descriptor.limits.concurrency)
       if (dedupeEnabled) {
         this.inFlight.delete(flightKey)
@@ -353,6 +375,10 @@ export class CapabilityInvoker {
           ? 'timeout'
           : 'provider_error'
       result = this.failFor(error, effectiveRequest, code, startedAt, auditId)
+      if (code === 'timeout' && this.isWriteCapability(view)) {
+        // 底层可能仍在执行：记录“结果未知”，阻止后续自动重试重复写入
+        this.unknownWrites.set(writeKey, { at: Date.now(), result })
+      }
     } finally {
       clearTimeout(timer)
       request.signal?.removeEventListener('abort', onAbort)
@@ -382,21 +408,32 @@ export class CapabilityInvoker {
     if (signal.aborted) {
       return this.fail(request, 'cancelled', '调用已取消', startedAt, auditId)
     }
+    let onAbort: (() => void) | null = null
     const aborted = new Promise<CapabilityInvokeResult>((resolve) => {
-      signal.addEventListener(
-        'abort',
-        () =>
-          resolve({
-            ok: false,
-            errorCode: 'cancelled',
-            errorMessage: '调用已取消',
-            durationMs: Date.now() - startedAt,
-            auditId
-          }),
-        { once: true }
-      )
+      onAbort = () =>
+        resolve({
+          ok: false,
+          errorCode: 'cancelled',
+          errorMessage: '调用已取消',
+          durationMs: Date.now() - startedAt,
+          auditId
+        })
+      signal.addEventListener('abort', onAbort, { once: true })
     })
-    return Promise.race([promise, aborted])
+    const result = await Promise.race([promise, aborted])
+    // 共享结果先返回时移除等待者的 abort listener
+    if (onAbort) signal.removeEventListener('abort', onAbort)
+    return result
+  }
+
+  /** 写操作超时后由上层确认外部状态，再允许重试。 */
+  clearUnknownWrite(capabilityId: string, input: unknown): boolean {
+    return this.unknownWrites.delete(`${capabilityId}|${hashInvokeInput(input)}`)
+  }
+
+  private isWriteCapability(view: CapabilityView): boolean {
+    const permissions = view.descriptor.permissions
+    return permissions.includes('data_write') || permissions.includes('engine_inject')
   }
 
   private checkGates(
@@ -427,11 +464,13 @@ export class CapabilityInvoker {
   ): CapabilityInvokeResult {
     const approvalId = randomUUID()
     const expiresAt = this.now().getTime() + APPROVAL_TTL_MS
+    const summary = formatApprovalSummary(view, request, operationHash)
     this.approvals.set(approvalId, {
       request: { ...request, signal: undefined, input: deepClone(request.input) },
       capabilityId: view.descriptor.id,
       capabilityVersion: view.state.activeVersion,
       operationHash,
+      summary,
       expiresAt,
       approved: false
     })
@@ -448,7 +487,7 @@ export class CapabilityInvoker {
         operationHash,
         turnId: request.turnId,
         sessionId: request.sessionId,
-        summary: formatApprovalSummary(view, request, operationHash),
+        summary,
         expiresAt: new Date(expiresAt).toISOString()
       }
     }
@@ -464,7 +503,7 @@ export class CapabilityInvoker {
       operationHash: pending.operationHash,
       turnId: pending.request.turnId,
       sessionId: pending.request.sessionId,
-      summary: pending.request.trigger.detail,
+      summary: pending.summary,
       expiresAt: new Date(pending.expiresAt).toISOString()
     }
   }
