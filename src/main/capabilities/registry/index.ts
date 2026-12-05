@@ -18,6 +18,19 @@ import {
 
 export type CapabilityChangeListener = (views: CapabilityView[]) => void
 
+export type CapabilityMatchVia = 'canonical' | 'legacy-primary' | 'legacy-secondary' | 'tool-name'
+
+export type CapabilityLookupResult =
+  | { kind: 'found'; view: CapabilityView; via: CapabilityMatchVia }
+  | { kind: 'ambiguous'; views: CapabilityView[] }
+  | { kind: 'missing' }
+
+export type CapabilityExecutionResolution =
+  | { kind: 'active'; view: CapabilityView; via: CapabilityMatchVia }
+  | { kind: 'inactive'; view: CapabilityView; via: CapabilityMatchVia; status: CapabilityView['state']['status'] }
+  | { kind: 'ambiguous'; views: CapabilityView[] }
+  | { kind: 'not_found' }
+
 interface RegistryEntry {
   source: CapabilityDescriptor['source']
   slug: string
@@ -116,14 +129,46 @@ export class CapabilityRegistry {
   }
 
   get(idOrKey: string): CapabilityView | null {
-    const key = this.lookupKey(idOrKey)
-    return key ? (this.entries.get(key)?.view ?? null) : null
+    const result = this.lookup(idOrKey)
+    return result.kind === 'found' ? result.view : null
+  }
+
+  /** 按规范 ID、source/slug、legacyId、legacyIds、toolName 查找任意状态。 */
+  lookup(ref: string): CapabilityLookupResult {
+    const matches: Array<{ view: CapabilityView; via: CapabilityMatchVia }> = []
+    for (const entry of this.entries.values()) {
+      const via = matchVia(entry, ref)
+      if (via) matches.push({ view: entry.view, via })
+    }
+    if (matches.length === 0) return { kind: 'missing' }
+    if (matches.length > 1) return { kind: 'ambiguous', views: matches.map((item) => item.view) }
+    const first = matches[0]!
+    return { kind: 'found', view: first.view, via: first.via }
+  }
+
+  /**
+   * 执行解析（P0-A fail-closed）：
+   * 卡片存在但非 active → inactive，调用方必须拒绝，禁止回退旧实现。
+   */
+  resolveForExecution(ref: string): CapabilityExecutionResolution {
+    const result = this.lookup(ref)
+    if (result.kind === 'missing') return { kind: 'not_found' }
+    if (result.kind === 'ambiguous') return { kind: 'ambiguous', views: result.views }
+    if (result.view.state.status === 'active') {
+      return { kind: 'active', view: result.view, via: result.via }
+    }
+    return {
+      kind: 'inactive',
+      view: result.view,
+      via: result.via,
+      status: result.view.state.status
+    }
   }
 
   /** 只有 active 的能力可以被执行。 */
   resolve(idOrKey: string): CapabilityView | null {
-    const view = this.get(idOrKey)
-    return view && view.state.status === 'active' ? view : null
+    const result = this.lookup(idOrKey)
+    return result.kind === 'found' && result.view.state.status === 'active' ? result.view : null
   }
 
   errors(): CapabilityScanError[] {
@@ -142,21 +187,21 @@ export class CapabilityRegistry {
     const entry = this.entry(idOrKey)
     if (!entry) return { error: '能力不存在' }
     if (entry.state.status === 'deprecated') return { error: '能力已封存，无法启用' }
-    entry.state.status = 'active'
-    entry.state.lastError = undefined
-    entry.state.grantedPermissions = [...entry.descriptor.permissions]
-    entry.state.history.push({ version: entry.state.activeVersion, activatedAt: this.now().toISOString() })
-    this.persist(entry, true)
-    return this.refresh(entry)
+    return this.mutateAndPersist(entry, () => {
+      entry.state.status = 'active'
+      entry.state.lastError = undefined
+      entry.state.grantedPermissions = [...entry.descriptor.permissions]
+      entry.state.history.push({ version: entry.state.activeVersion, activatedAt: this.now().toISOString() })
+    })
   }
 
   async suspend(idOrKey: string): Promise<CapabilityView | { error: string }> {
     const entry = this.entry(idOrKey)
     if (!entry) return { error: '能力不存在' }
     if (entry.state.status !== 'active') return { error: '只有已启用的能力才能挂起' }
-    entry.state.status = 'suspended'
-    this.persist(entry, true)
-    return this.refresh(entry)
+    return this.mutateAndPersist(entry, () => {
+      entry.state.status = 'suspended'
+    })
   }
 
   async resume(idOrKey: string): Promise<CapabilityView | { error: string }> {
@@ -166,9 +211,9 @@ export class CapabilityRegistry {
   async disable(idOrKey: string): Promise<CapabilityView | { error: string }> {
     const entry = this.entry(idOrKey)
     if (!entry) return { error: '能力不存在' }
-    entry.state.status = 'disabled'
-    this.persist(entry, true)
-    return this.refresh(entry)
+    return this.mutateAndPersist(entry, () => {
+      entry.state.status = 'disabled'
+    })
   }
 
   /** 执行成功后调用；高频字段延迟落盘。 */
@@ -186,10 +231,10 @@ export class CapabilityRegistry {
     if (!entry) return { error: '能力不存在' }
     const target = entry.versions.find((item) => item.version === version)
     if (!target) return { error: `版本 ${version} 不存在` }
-    entry.state.activeVersion = version
-    entry.descriptor = target.descriptor
-    this.persist(entry, true)
-    return this.refresh(entry)
+    return this.mutateAndPersist(entry, () => {
+      entry.state.activeVersion = version
+      entry.descriptor = target.descriptor
+    })
   }
 
   onChange(listener: CapabilityChangeListener): () => void {
@@ -204,8 +249,13 @@ export class CapabilityRegistry {
 
   private registerBuiltinEntry(descriptor: CapabilityDescriptor): void {
     const key = `${descriptor.source}/${descriptor.slug}`
-    const existing = this.stateStore.read(descriptor.source, descriptor.slug)
-    const state = existing ?? createDefaultState(descriptor, this.now())
+    const read = this.stateStore.readResult(descriptor.source, descriptor.slug)
+    const state =
+      read.kind === 'valid'
+        ? read.state
+        : read.kind === 'unreadable'
+          ? createUnreadableState(descriptor, this.now(), read.error)
+          : createDefaultState(descriptor, this.now())
     state.versions = sortVersionsDesc([...new Set([...state.versions, descriptor.version])])
     if (!state.versions.includes(state.activeVersion)) state.activeVersion = descriptor.version
     const entry: RegistryEntry = {
@@ -217,7 +267,7 @@ export class CapabilityRegistry {
       view: toCapabilityView(descriptor, state)
     }
     this.entries.set(key, entry)
-    if (!existing) this.persist(entry, true)
+    if (read.kind === 'missing') this.seedPersist(entry)
   }
 
   private registerDiskEntry(versions: LoadedCapabilityVersion[]): void {
@@ -225,9 +275,22 @@ export class CapabilityRegistry {
     if (!first) return
     const sorted = sortVersionsDesc(versions.map((item) => item.version))
     const byVersion = new Map(versions.map((item) => [item.version, item]))
-    const existing = this.stateStore.read(first.source, first.slug)
+    const read = this.stateStore.readResult(first.source, first.slug)
     const fallback = byVersion.get(sorted[0] ?? '') ?? first
-    const state = existing ?? createDefaultState(fallback!.descriptor, this.now())
+    if (read.kind === 'unreadable') {
+      const key = `${first.source}/${first.slug}`
+      const state = createUnreadableState(fallback!.descriptor, this.now(), read.error)
+      this.entries.set(key, {
+        source: first.source,
+        slug: first.slug,
+        versions,
+        descriptor: fallback!.descriptor,
+        state,
+        view: toCapabilityView(fallback!.descriptor, state)
+      })
+      return
+    }
+    const state = read.kind === 'valid' ? read.state : createDefaultState(fallback!.descriptor, this.now())
     if (!state.versions.includes(state.activeVersion)) {
       state.activeVersion = sorted[0] ?? fallback!.version
     }
@@ -243,16 +306,27 @@ export class CapabilityRegistry {
       view: toCapabilityView(active.descriptor, state)
     }
     this.entries.set(key, entry)
-    // 首次扫描为新能力播种 state.json；旧注册表迁移来的不写
-    if (!existing) this.persist(entry, true)
+    if (read.kind === 'missing') this.seedPersist(entry)
   }
 
   private registerLegacyEntry(view: CapabilityView): void {
     if (ARCHIVED.has(view.descriptor.id)) return
     const key = `${view.descriptor.source}/${view.descriptor.slug}`
     if (this.entries.has(key)) return
-    const existing = this.stateStore.read(view.descriptor.source, view.descriptor.slug)
-    const state = existing ?? view.state
+    const read = this.stateStore.readResult(view.descriptor.source, view.descriptor.slug)
+    if (read.kind === 'unreadable') {
+      const state = createUnreadableState(view.descriptor, this.now(), read.error)
+      this.entries.set(key, {
+        source: view.descriptor.source,
+        slug: view.descriptor.slug,
+        versions: [],
+        descriptor: view.descriptor,
+        state,
+        view: toCapabilityView(view.descriptor, state)
+      })
+      return
+    }
+    const state = read.kind === 'valid' ? read.state : view.state
     const entry: RegistryEntry = {
       source: view.descriptor.source,
       slug: view.descriptor.slug,
@@ -290,6 +364,40 @@ export class CapabilityRegistry {
     return key ? (this.entries.get(key) ?? null) : null
   }
 
+  private seedPersist(entry: RegistryEntry): void {
+    try {
+      this.persist(entry, true)
+    } catch (error) {
+      entry.state.status = 'error'
+      entry.state.lastError = `state.json 写入失败：${error instanceof Error ? error.message : String(error)}`
+      entry.view = toCapabilityView(entry.descriptor, entry.state)
+    }
+  }
+
+  /**
+   * 状态变更事务：先改内存，持久化成功才算成功；
+   * 写入失败时恢复状态与 descriptor，避免 UI 显示已保存但重启后回退。
+   */
+  private mutateAndPersist(
+    entry: RegistryEntry,
+    mutate: () => void
+  ): CapabilityView | { error: string } {
+    const beforeState = cloneState(entry.state)
+    const beforeDescriptor = entry.descriptor
+    try {
+      mutate()
+      this.persist(entry, true)
+      return this.refresh(entry)
+    } catch (error) {
+      entry.state = beforeState
+      entry.descriptor = beforeDescriptor
+      entry.view = toCapabilityView(entry.descriptor, entry.state)
+      return {
+        error: `状态保存失败：${error instanceof Error ? error.message : String(error)}`
+      }
+    }
+  }
+
   private persist(entry: RegistryEntry, immediate: boolean): void {
     if (immediate) {
       this.stateStore.write(entry.source, entry.slug, entry.state)
@@ -314,4 +422,37 @@ export class CapabilityRegistry {
       }
     }
   }
+}
+
+function matchVia(entry: RegistryEntry, ref: string): CapabilityMatchVia | null {
+  const descriptor = entry.descriptor
+  if (
+    entry.state.slug === ref ||
+    descriptor.id === ref ||
+    `${descriptor.source}/${descriptor.slug}` === ref
+  ) {
+    return 'canonical'
+  }
+  if (descriptor.runtime?.legacyId === ref) return 'legacy-primary'
+  if (descriptor.runtime?.legacyIds?.includes(ref)) return 'legacy-secondary'
+  if (descriptor.invocation.toolName === ref) return 'tool-name'
+  return null
+}
+
+function createUnreadableState(
+  descriptor: CapabilityDescriptor,
+  now: Date,
+  error: string
+): CapabilityState {
+  const base = createDefaultState(descriptor, now)
+  return {
+    ...base,
+    status: 'error',
+    grantedPermissions: [],
+    lastError: `state.json 不可读，已隔离：${error}`
+  }
+}
+
+function cloneState(state: CapabilityState): CapabilityState {
+  return JSON.parse(JSON.stringify(state)) as CapabilityState
 }

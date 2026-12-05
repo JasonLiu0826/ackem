@@ -74,18 +74,43 @@ export async function executeSkillToolCallDetailed(
   const registry = getCapabilityRegistry()
   const invoker = getCapabilityInvoker()
 
-  // 唯一执行入口：能解析到能力卡片时走 Invoker（权限/超时/去重/审计统一在这里）
-  if (coordinator && registry && invoker && context?.turnId) {
-    const view = registry
-      .list()
-      .find(
-        (item) =>
-          item.state.status === 'active' && item.descriptor.invocation.toolName === toolName
-      )
-    if (view) {
+  // P0-A：统一按 toolName 解析任意状态；卡片存在但非 active 必须拒绝，禁止回退旧执行
+  if (coordinator && registry && context?.turnId) {
+    const resolution = registry.resolveForExecution(toolName)
+    if (resolution.kind === 'ambiguous') {
+      return {
+        ok: false,
+        output: '',
+        error: '能力解析冲突，已拒绝执行',
+        injectToContext: false,
+        events: [],
+        durationMs: 0
+      }
+    }
+    if (resolution.kind === 'inactive') {
+      return {
+        ok: false,
+        output: '',
+        error: `能力当前不可用（${resolution.status}）`,
+        injectToContext: false,
+        events: [],
+        durationMs: 0
+      }
+    }
+    if (resolution.kind === 'active') {
+      if (!invoker) {
+        return {
+          ok: false,
+          output: '',
+          error: '能力执行器未就绪',
+          injectToContext: false,
+          events: [],
+          durationMs: 0
+        }
+      }
       invoker.beginTurn(context.turnId)
       const result = await invoker.invoke({
-        capabilityId: view.descriptor.id,
+        capabilityId: resolution.view.descriptor.id,
         input: args,
         trigger: { type: 'tool_call', detail: toolName },
         turnId: context.turnId,
@@ -93,7 +118,7 @@ export async function executeSkillToolCallDetailed(
         userMessage
       })
       if (result.ok) {
-        notifyExtensionInvoke(view.descriptor.id, view.descriptor.name)
+        notifyExtensionInvoke(resolution.view.descriptor.id, resolution.view.descriptor.name)
         return {
           ok: true,
           output: result.output ?? '',
@@ -114,7 +139,7 @@ export async function executeSkillToolCallDetailed(
     }
   }
 
-  // 过渡回退：注册表尚未就绪或能力未登记时走旧路径
+  // 过渡回退：能力卡片未登记（not_found）时才走旧路径
   if (!coordinator) return null
 
   const handler = coordinator.skills.findByFunctionName(toolName)

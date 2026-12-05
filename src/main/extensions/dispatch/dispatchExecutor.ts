@@ -53,37 +53,45 @@ export async function executeDispatchedExtension(
 
   recordDispatchTrigger(sessionId, extensionId)
 
-  // 统一能力层：能解析到能力卡片时走 Invoker（与 tool_call 共用权限/超时/审计）
+  // P0-A：统一按“任意状态”解析；卡片存在但非 active 必须拒绝，禁止回退旧执行
   const capabilityRegistry = getCapabilityRegistry()
   const capabilityInvoker = getCapabilityInvoker()
-  if (capabilityRegistry && capabilityInvoker) {
-    const view = capabilityRegistry
-      .list()
-      .find(
-        (item) =>
-          item.state.status === 'active' &&
-          (item.descriptor.kind === 'tool' || item.descriptor.kind === 'prompt' || item.descriptor.kind === 'hook') &&
-          item.descriptor.runtime?.legacyId === extensionId
-      )
-    if (view) {
-      const result = await capabilityInvoker.invoke({
-        capabilityId: view.descriptor.id,
-        input: args ?? {},
-        trigger: { type: 'event', detail: 'dispatch:auto_invoke' },
-        turnId: `dispatch:${sessionId}:${extensionId}:${Date.now()}`,
-        sessionId,
-        userMessage
-      })
-      if (!result.ok) {
-        return { events: [], ok: false, errorCode: result.errorCode ?? 'capability_failed' }
-      }
-      notifyExtensionInvoke(extensionId, view.descriptor.name)
-      return {
-        events: [],
-        ok: true,
-        contextInjection: result.output?.trim() || undefined
+  if (capabilityRegistry) {
+    const resolution = capabilityRegistry.resolveForExecution(extensionId)
+    if (resolution.kind === 'ambiguous') {
+      return { events: [], ok: false, errorCode: 'capability_ambiguous' }
+    }
+    if (resolution.kind === 'inactive') {
+      return { events: [], ok: false, errorCode: 'capability_unavailable' }
+    }
+    if (resolution.kind === 'active') {
+      const kind = resolution.view.descriptor.kind
+      const canInvoke = kind === 'tool' || kind === 'prompt' || kind === 'hook'
+      // 多个旧实现合并到同一卡片（legacyIds）时，执行仍交给旧实现，但状态已由卡片门控
+      if (canInvoke && resolution.via !== 'legacy-secondary') {
+        if (!capabilityInvoker) {
+          return { events: [], ok: false, errorCode: 'capability_unavailable' }
+        }
+        const result = await capabilityInvoker.invoke({
+          capabilityId: resolution.view.descriptor.id,
+          input: args ?? {},
+          trigger: { type: 'event', detail: 'dispatch:auto_invoke' },
+          turnId: `dispatch:${sessionId}:${extensionId}:${Date.now()}`,
+          sessionId,
+          userMessage
+        })
+        if (!result.ok) {
+          return { events: [], ok: false, errorCode: result.errorCode ?? 'capability_failed' }
+        }
+        notifyExtensionInvoke(extensionId, resolution.view.descriptor.name)
+        return {
+          events: [],
+          ok: true,
+          contextInjection: result.output?.trim() || undefined
+        }
       }
     }
+    // not_found 或 legacy-secondary：允许走旧实现（未迁移/合并的旧技能）
   }
 
   const skillHandler = coordinator.getSkillHandler(extensionId)

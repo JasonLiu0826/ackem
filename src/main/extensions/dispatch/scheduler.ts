@@ -234,11 +234,16 @@ export async function tickAutonomousDispatch(opts: DispatchSchedulerOptions): Pr
   const proactive = await opts.coordinator.skills.getProactiveSkills()
   for (const handler of proactive) {
     if (catalog.some((c) => c.id === handler.manifest.id)) continue
+    // P0-A：第二轮不能绕过提醒开关与能力状态（此前只用已过滤 catalog 排除）
+    if (!isReminderEnabled(dataRoot, handler.manifest.id)) continue
+    if (!isCapabilityExecutionAllowed(handler.manifest.id)) continue
     if (!handler.getProactiveInvocation) continue
     try {
       const invocation = await handler.getProactiveInvocation(snapshot)
       const result = await opts.coordinator.executeSkill(invocation)
       if (result.ok && result.output) {
+        recordDispatchTrigger(GLOBAL_SESSION, handler.manifest.id)
+        recordProactiveMessage(dataRoot, now)
         opts.onProactiveMessage?.({ extensionId: handler.manifest.id, message: result.output, eventId: invocation.invocationId })
       }
     } catch {
