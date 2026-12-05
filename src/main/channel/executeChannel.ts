@@ -317,24 +317,46 @@ async function performPlugin(
     }
   }
 
-  // 只有真正要启动计时器的请求才做严格门控；普通派发交给 Invoker 判断动作权限/审批
   const timerDecision = timerStartDecision({ extensionId, tag: plan.tag, params: plan.params })
-  if (timerDecision.timer && !timerDecision.allowed) {
-    return afterPluginWrite(
-      recordPlugin(port, run, 'failed', timerDecision.reason ?? 'capability_unavailable', 2, 'capability_unavailable'),
-      '计时未开始',
-      '能力未获授权或需要审批'
-    )
-  }
-  const runtime = startPluginRuntime({
-    extensionId,
-    tag: plan.tag,
-    params: plan.params
-  })
-  if (runtime.receipt.kind === 'timer_start') {
+  if (timerDecision.timer) {
+    if (!timerDecision.allowed) {
+      return afterPluginWrite(
+        recordPlugin(port, run, 'failed', timerDecision.reason ?? 'capability_unavailable', 2, 'capability_unavailable'),
+        'timer not started',
+        'capability not authorized or approval required'
+      )
+    }
+    const invoker = getCapabilityInvoker()
+    const resolution = capabilityRegistry.resolveForExecution(extensionId)
+    if (invoker && resolution.kind === 'active') {
+      const invoked = await invoker.invokeLegacy({
+        extensionId,
+        turnId: input.turnId ?? ('timer:' + input.chatSessionId + ':' + Date.now()),
+        sessionId: input.chatSessionId,
+        trigger: { type: 'explicit', detail: 'timer_start' },
+        input: plan.params ?? {},
+        executor: async () => {
+          const runtime = startPluginRuntime({ extensionId, tag: plan.tag, params: plan.params })
+          if (runtime.receipt.kind !== 'timer_start') return { output: runtime.note }
+          if (!runtime.ok) throw new Error(runtime.note ?? 'timer start failed')
+          return { output: runtime.note, data: { runtime } }
+        }
+      })
+      if (!invoked.ok) {
+        return afterPluginWrite(
+          recordPlugin(port, run, 'failed', invoked.errorMessage ?? 'timer failed', 2, invoked.errorCode ?? 'timer_start_failed'),
+          'timer not started',
+          invoked.errorMessage ?? 'timer start failed'
+        )
+      }
+      if (invoked.output) notes.push(invoked.output)
+      return {}
+    }
+    // Transitional fallback: no invoker ready, strict gate already applied above
+    const runtime = startPluginRuntime({ extensionId, tag: plan.tag, params: plan.params })
     if (!runtime.ok) {
-      const note = runtime.note ?? '计时未开始'
-      return afterPluginWrite(recordPlugin(port, run, 'failed', note, 2, 'timer_start_failed'), '计时未能开始', note)
+      const note = runtime.note ?? 'timer start failed'
+      return afterPluginWrite(recordPlugin(port, run, 'failed', note, 2, 'timer_start_failed'), 'timer failed', note)
     }
     if (runtime.note) notes.push(runtime.note)
     return {}

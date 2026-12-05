@@ -98,15 +98,46 @@ export async function executeDispatchedExtension(
           if (ownsTurn) capabilityInvoker.finishTurn(effectiveTurnId)
         }
       }
-    }
-        // not_found 或 legacy-secondary：允许走旧实现（未迁移/合并的旧技能）
     if (resolution.kind === 'active' && resolution.via === 'legacy-secondary') {
-      // 旧别名执行同样必须过权限/风险门控
+      // Legacy alias: execute through Invoker
+      if (capabilityInvoker) {
+        const effectiveTurnId = turnId ?? `dispatch:${sessionId}:${extensionId}:${randomUUID()}`
+        const ownsTurn = !turnId
+        capabilityInvoker.beginTurn(effectiveTurnId)
+        try {
+          const invoked = await capabilityInvoker.invokeLegacy({
+            extensionId, turnId: effectiveTurnId, sessionId, userMessage,
+            trigger: { type: 'event', detail: 'dispatch:auto_invoke' },
+            input: args ?? {},
+            executor: async () => {
+              const ran = await coordinator.skills.execute({
+                invocationId: randomUUID(), skillId: extensionId, trigger: 'keyword',
+                triggerDetail: 'dispatch:auto_invoke', userMessage, snapshot, args
+              })
+              if (!ran.ok) throw new Error(ran.error ?? 'legacy skill failed')
+              return { output: ran.output, data: ran }
+            }
+          })
+          if (!invoked.ok) return { events: [], ok: false, errorCode: invoked.errorCode ?? 'capability_failed' }
+          const legacyResult = (invoked.data ?? undefined) as
+            | { events?: DispatchExecutionResult['events']; injectToContext?: boolean; contextInjection?: string }
+            | undefined
+          notifyExtensionInvoke(extensionId, resolution.view.descriptor.name)
+          return {
+            events: legacyResult?.events ?? [],
+            ok: true,
+            contextInjection: legacyResult ? resolveSkillContextInjection(legacyResult as never) : invoked.output?.trim() || undefined
+          }
+        } finally {
+          if (ownsTurn) capabilityInvoker.finishTurn(effectiveTurnId)
+        }
+      }
       if (!isCapabilityExecutionAllowed(extensionId)) {
         return { events: [], ok: false, errorCode: 'capability_unavailable' }
       }
     }
-  }
+      }
+    }
 
   const skillHandler = coordinator.getSkillHandler(extensionId)
   if (skillHandler) {

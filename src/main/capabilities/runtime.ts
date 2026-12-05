@@ -77,22 +77,35 @@ export async function executeScheduledLegacySkill(
   dataRoot: string
 ): Promise<{ ok: boolean; output?: string; error?: string }> {
   const registry = currentRegistry
-  let resolvedId = invocation.skillId
-  if (registry) {
-    const gate = capabilityExecutionGate(invocation.skillId)
-    if (!gate.allowed) return { ok: false, error: gate.reason ?? 'capability_unavailable' }
-    const resolution = registry.resolveForExecution(invocation.skillId)
-    if (resolution.kind === 'active') resolvedId = resolution.view.descriptor.id
-  } else {
-    return { ok: false, error: 'capability_registry_not_ready' }
+  if (!registry) return { ok: false, error: 'capability_registry_not_ready' }
+  const gate = capabilityExecutionGate(invocation.skillId)
+  if (!gate.allowed) return { ok: false, error: gate.reason ?? 'capability_unavailable' }
+
+  const invoker = currentInvoker
+  const lookup = registry.lookup(invocation.skillId)
+  if (invoker && lookup.kind === 'found') {
+    const result = await invoker.invokeLegacy({
+      extensionId: invocation.skillId,
+      turnId: `scheduler:${invocation.skillId}:${Date.now()}`,
+      sessionId: '__autonomous__',
+      trigger: { type: 'event', detail: 'scheduler' },
+      input: {},
+      executor: async () => {
+        const ran = await coordinator.executeSkill(invocation)
+        if (!ran.ok) throw new Error(ran.error ?? 'legacy skill failed')
+        return { output: ran.output, data: ran }
+      }
+    })
+    return { ok: result.ok, output: result.output, error: result.errorMessage }
   }
+
+  // 未登记能力的过渡回退：仍写审计，便于后续迁移
   const startedAt = Date.now()
   const result = await coordinator.executeSkill(invocation)
   try {
     const { appendCapabilityAudit } = await import('./audit')
     appendCapabilityAudit(dataRoot, {
-      capabilityId: resolvedId,
-      capabilityVersion: registry.get(resolvedId)?.state.activeVersion,
+      capabilityId: invocation.skillId,
       turnId: `scheduler:${invocation.skillId}:${startedAt}`,
       sessionId: '__autonomous__',
       trigger: { type: 'event', detail: 'scheduler' },

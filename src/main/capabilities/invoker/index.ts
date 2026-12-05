@@ -21,6 +21,7 @@ interface PendingApproval {
   summary: string
   expiresAt: number
   approved: boolean
+  resolved?: { view: CapabilityView; executor: CapabilityExecutor }
 }
 
 export interface CapabilityInvokerOptions {
@@ -150,6 +151,45 @@ export class CapabilityInvoker {
     return this.invokeInternal(request, false)
   }
 
+  /**
+   * 旧实现受治理执行：状态/权限/风险/超时/去重/审计仍由 Invoker 负责，
+   * 具体旧 skill/hook/timer 通过 executor 注入。调用方负责 background 严格门控。
+   */
+  async invokeLegacy(input: {
+    extensionId: string
+    input?: unknown
+    trigger: CapabilityInvokeRequest['trigger']
+    turnId: string
+    sessionId: string
+    userMessage?: string
+    signal?: AbortSignal
+    executor: CapabilityExecutor
+  }): Promise<CapabilityInvokeResult> {
+    const lookup = this.options.registry.lookup(input.extensionId)
+    if (lookup.kind !== 'found') {
+      return {
+        ok: false,
+        errorCode: 'capability_unavailable',
+        errorMessage:
+          lookup.kind === 'ambiguous' ? '能力解析冲突' : '未登记的能力，无法通过 Invoker 执行',
+        durationMs: 0
+      }
+    }
+    const request: CapabilityInvokeRequest = {
+      capabilityId: `legacy:${input.extensionId}`,
+      input: input.input ?? {},
+      trigger: input.trigger,
+      turnId: input.turnId,
+      sessionId: input.sessionId,
+      userMessage: input.userMessage,
+      signal: input.signal
+    }
+    return this.invokeInternal(request, false, undefined, false, {
+      view: lookup.view,
+      executor: input.executor
+    })
+  }
+
   /** 待审批请求列表（已过期的不返回）。 */
   listApprovals(): ApprovalRequest[] {
     this.pruneExpiredApprovals()
@@ -210,14 +250,15 @@ export class CapabilityInvoker {
       return { error: '操作参数已变更，请重新发起操作' }
     }
     this.approvals.delete(approvalId)
-    return this.invokeInternal(pending.request, true, approvalId, true)
+    return this.invokeInternal(pending.request, true, approvalId, true, pending.resolved)
   }
 
   private async invokeInternal(
     request: CapabilityInvokeRequest,
     preapproved: boolean,
     approvalId?: string,
-    allowClosedTurn = false
+    allowClosedTurn = false,
+    resolved?: { view: CapabilityView; executor: CapabilityExecutor }
   ): Promise<CapabilityInvokeResult> {
     const startedAt = Date.now()
     const auditId = randomUUID()
@@ -230,7 +271,7 @@ export class CapabilityInvoker {
       return this.fail(request, 'internal', '轮次已关闭，请使用新的 turnId 重新发起', startedAt, auditId)
     }
 
-    const view = this.options.registry.resolve(request.capabilityId)
+    const view = resolved?.view ?? this.options.registry.resolve(request.capabilityId)
     if (!view) return this.fail(request, 'capability_unavailable', '能力不存在或未启用', startedAt, auditId)
 
     const gate = this.checkGates(view, request.input)
@@ -264,7 +305,7 @@ export class CapabilityInvoker {
 
     // P0-C：受限能力必须单次审批；autoAllow 是显式长期放行
     if (view.descriptor.risk === 'restricted' && !view.state.autoAllow && !preapproved) {
-      return this.createApprovalRequest(effectiveRequest, view, inputHash, startedAt, auditId)
+      return this.createApprovalRequest(effectiveRequest, view, inputHash, startedAt, auditId, resolved)
     }
     const dedupeEnabled = !view.descriptor.invocation.allowRepeatPerTurn
     const flightKey = `${request.turnId}|${request.capabilityId}|${inputHash}`
@@ -285,7 +326,7 @@ export class CapabilityInvoker {
       }
     }
 
-    const executor = this.resolveExecutor(request.capabilityId)
+    const executor = resolved?.executor ?? this.resolveExecutor(request.capabilityId)
     if (!executor) {
       return this.fail(effectiveRequest, 'internal', '能力未注册执行器', startedAt, auditId)
     }
@@ -341,7 +382,7 @@ export class CapabilityInvoker {
       )
     }
     // 获槽后复核：等待期间可能被取消、禁用、撤权或换版
-    const current = this.options.registry.resolve(request.capabilityId)
+    const current = resolved?.view ?? this.options.registry.resolve(request.capabilityId)
     const currentGate = current ? this.checkGates(current, request.input) : null
     if (!current || current.state.status !== 'active' || currentGate) {
       const code = current ? (currentGate?.code ?? 'capability_unavailable') : 'capability_unavailable'
@@ -494,7 +535,8 @@ export class CapabilityInvoker {
     view: CapabilityView,
     operationHash: string,
     startedAt: number,
-    auditId: string
+    auditId: string,
+    resolved?: { view: CapabilityView; executor: CapabilityExecutor }
   ): CapabilityInvokeResult {
     const approvalId = randomUUID()
     const expiresAt = this.now().getTime() + APPROVAL_TTL_MS
@@ -506,7 +548,8 @@ export class CapabilityInvoker {
       operationHash,
       summary,
       expiresAt,
-      approved: false
+      approved: false,
+      resolved
     })
     const result: CapabilityInvokeResult = {
       ok: false,
