@@ -24,6 +24,7 @@ import { registerBuiltinPlugins } from './plugins/builtin/register-builtin'
 import { ensureVoicePipelineRuntime } from './plugins/builtin/tool/tts-voice/register'
 import { registerBuiltinSkills } from './skills/builtin/register-builtin'
 import { ensureCoreExtensionsActive } from './ensureCoreExtensions'
+import { getCapabilityInvoker, getCapabilityRegistry } from '../capabilities/runtime'
 import { ARCHIVED_PLUGIN_IDS, ARCHIVED_SKILL_IDS } from '../../shared/archivedExtensions'
 import { buildRuntimeContext } from '../context/runtimeContext'
 import { getLastTriggeredAt, isRejectedInSession } from './dispatch/dispatchSession'
@@ -110,8 +111,38 @@ export class ExtensionsCoordinator {
     this.lastSnapshot = snapshot
     this.lastRuntimeContext = this.buildRuntimeFromSnapshot(snapshot)
     this.gameMode.updateEngineSnapshot(snapshot)
-    this.plugins.updateEngineSnapshot(snapshot)
+    this.plugins.updateEngineSnapshot(snapshot, false)
     this.skills.updateEngineSnapshot(snapshot)
+    this.dispatchSnapshotHooks(snapshot)
+  }
+
+  /** 快照 hook 也走 Invoker；数据更新与 hook 执行分离，未映射 hook 不执行。 */
+  private dispatchSnapshotHooks(snapshot: EngineSnapshot): void {
+    const invoker = getCapabilityInvoker()
+    const registry = getCapabilityRegistry()
+    if (!invoker || !registry) return
+    for (const view of registry.list()) {
+      if (view.descriptor.kind !== 'hook' || view.state.status !== 'active') continue
+      const legacyId = view.descriptor.runtime?.legacyId
+      if (!legacyId) continue
+      const turnId = `snapshot:${legacyId}:${randomUUID()}`
+      invoker.beginTurn(turnId)
+      void invoker
+        .invokeLegacy({
+          extensionId: legacyId,
+          turnId,
+          sessionId: '__autonomous__',
+          operation: 'engine-snapshot',
+          trigger: { type: 'event', detail: 'engine-snapshot' },
+          input: {},
+          executor: async () => {
+            const ran = await this.plugins.invokeOnEngineUpdate(legacyId, snapshot)
+            if (ran && !ran.ok) throw new Error('snapshot hook failed')
+            return { output: undefined, data: ran }
+          }
+        })
+        .finally(() => invoker.finishTurn(turnId))
+    }
   }
 
   getRuntimeContext(): RuntimeContext | null {

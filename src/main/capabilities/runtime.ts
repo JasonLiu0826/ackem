@@ -120,6 +120,7 @@ export async function invokeMappedLegacy(input: {
   sessionId: string
   trigger: { type: 'explicit' | 'keyword' | 'semantic' | 'tool_call' | 'event'; detail: string }
   userMessage?: string
+  operation?: string
   input?: unknown
   executor: CapabilityExecutor
 }): Promise<{ ok: boolean; output?: string; error?: string }> {
@@ -135,6 +136,7 @@ export async function invokeMappedLegacy(input: {
     turnId: input.turnId,
     sessionId: input.sessionId,
     trigger: input.trigger,
+    operation: input.operation,
     userMessage: input.userMessage,
     input: input.input,
     executor: input.executor

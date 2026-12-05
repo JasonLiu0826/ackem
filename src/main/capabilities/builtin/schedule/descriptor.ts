@@ -57,11 +57,7 @@ export const SCHEDULE_CAPABILITY_DESCRIPTOR: CapabilityDescriptor = {
     type: 'inprocess',
     engine: 'ackem',
     legacyId: 'ackem/light-schedule@0.0.1',
-    legacyIds: [
-      'ackem/sedentary-reminder@0.0.1',
-      'ackem/drink-water-reminder@0.0.1',
-      'ackem/late-night-reminder@0.0.1'
-    ]
+    legacyIds: []
   },
   version: '1.0.0',
   ui: { group: 'schedule' }

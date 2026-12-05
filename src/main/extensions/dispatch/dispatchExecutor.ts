@@ -108,6 +108,7 @@ export async function executeDispatchedExtension(
         try {
           const invoked = await capabilityInvoker.invokeLegacy({
             extensionId, turnId: effectiveTurnId, sessionId, userMessage,
+            operation: extensionId,
             trigger: { type: 'event', detail: 'dispatch:auto_invoke' },
             input: args ?? {},
             executor: async () => {

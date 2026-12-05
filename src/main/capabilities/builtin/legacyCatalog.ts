@@ -358,6 +358,149 @@ export const LEGACY_COMPAT_CAPABILITY_DESCRIPTORS: CapabilityDescriptor[] = [
   },
   {
     "schemaVersion": 1,
+    "id": "builtin/drink-water-reminder@0.0.1",
+    "slug": "drink-water-reminder",
+    "name": "喝水提醒",
+    "description": "白天按间隔轻量提醒喝水；尊重勿扰与频控。",
+    "domain": "health",
+    "kind": "service",
+    "source": "builtin",
+    "activation": "active",
+    "triggers": {
+      "explicit": [],
+      "keywords": [
+        "喝水",
+        "口渴",
+        "补水"
+      ],
+      "modes": [
+        "autonomous"
+      ]
+    },
+    "permissions": [
+      "engine_read"
+    ],
+    "limits": {
+      "timeoutMs": 5000
+    },
+    "risk": "normal",
+    "exposeToModel": false,
+    "invocation": {
+      "primary": "router",
+      "allowRepeatPerTurn": false
+    },
+    "runtime": {
+      "type": "inprocess",
+      "engine": "ackem",
+      "legacyId": "ackem/drink-water-reminder@0.0.1"
+    },
+    "version": "0.0.1",
+    "authoring": {
+      "by": "builtin",
+      "createdAt": "2026-12-05T12:32:05.876Z"
+    },
+    "ui": {
+      "group": "health"
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "builtin/sedentary-reminder@0.0.1",
+    "slug": "sedentary-reminder",
+    "name": "久坐提醒",
+    "description": "每 15 分钟检查；伴侣语气轻提醒起身活动",
+    "domain": "health",
+    "kind": "service",
+    "source": "builtin",
+    "activation": "active",
+    "triggers": {
+      "explicit": [],
+      "keywords": [
+        "久坐",
+        "起来",
+        "休息",
+        "伸展"
+      ],
+      "modes": [
+        "autonomous"
+      ]
+    },
+    "permissions": [
+      "engine_read"
+    ],
+    "limits": {
+      "timeoutMs": 5000
+    },
+    "risk": "normal",
+    "exposeToModel": false,
+    "invocation": {
+      "primary": "router",
+      "allowRepeatPerTurn": false
+    },
+    "runtime": {
+      "type": "inprocess",
+      "engine": "ackem",
+      "legacyId": "ackem/sedentary-reminder@0.0.1"
+    },
+    "version": "0.0.1",
+    "authoring": {
+      "by": "builtin",
+      "createdAt": "2026-12-05T12:32:05.873Z"
+    },
+    "ui": {
+      "group": "health"
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "builtin/late-night-reminder@0.0.1",
+    "slug": "late-night-reminder",
+    "name": "深夜提醒",
+    "description": "深夜窗口内轻量提醒休息；对陌生人不触发。",
+    "domain": "health",
+    "kind": "service",
+    "source": "builtin",
+    "activation": "active",
+    "triggers": {
+      "explicit": [],
+      "keywords": [
+        "睡觉",
+        "休息",
+        "熬夜",
+        "深夜"
+      ],
+      "modes": [
+        "autonomous"
+      ]
+    },
+    "permissions": [
+      "engine_read"
+    ],
+    "limits": {
+      "timeoutMs": 5000
+    },
+    "risk": "normal",
+    "exposeToModel": false,
+    "invocation": {
+      "primary": "router",
+      "allowRepeatPerTurn": false
+    },
+    "runtime": {
+      "type": "inprocess",
+      "engine": "ackem",
+      "legacyId": "ackem/late-night-reminder@0.0.1"
+    },
+    "version": "0.0.1",
+    "authoring": {
+      "by": "builtin",
+      "createdAt": "2026-12-05T12:32:05.882Z"
+    },
+    "ui": {
+      "group": "health"
+    }
+  },
+  {
+    "schemaVersion": 1,
     "id": "builtin/focus-mode-sync@0.0.1",
     "slug": "focus-mode-sync",
     "name": "专注模式联动",

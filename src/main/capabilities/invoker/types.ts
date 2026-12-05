@@ -30,6 +30,8 @@ export interface CapabilityInvokeRequest {
   signal?: AbortSignal
   /** 聊天工具调用时附带的用户消息，供 prompt/tool 能力理解上下文 */
   userMessage?: string
+  /** 同一卡片下的具体动作；参与去重/审批/未知写入区分 */
+  operation?: string
 }
 
 export type CapabilityExecutor = (input: {
@@ -43,6 +45,7 @@ export interface CapabilityAuditEvent {
   turnId: string
   sessionId: string
   trigger: CapabilityInvokeTrigger
+  operation?: string
   ok: boolean
   errorCode?: CapabilityErrorCode
   durationMs: number

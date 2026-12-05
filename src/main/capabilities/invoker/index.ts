@@ -159,6 +159,7 @@ export class CapabilityInvoker {
     extensionId: string
     input?: unknown
     trigger: CapabilityInvokeRequest['trigger']
+    operation?: string
     turnId: string
     sessionId: string
     userMessage?: string
@@ -186,6 +187,7 @@ export class CapabilityInvoker {
       turnId: input.turnId,
       sessionId: input.sessionId,
       userMessage: input.userMessage,
+      operation: input.operation,
       signal: input.signal
     }
     return this.invokeInternal(request, false, undefined, false, {
@@ -253,7 +255,7 @@ export class CapabilityInvoker {
     if (approvalGate) {
       return { error: `能力状态已变化，请重新发起操作（${approvalGate.code}）` }
     }
-    const currentHash = hashInvokeInput(normalizeEffectiveInput(current, pending.request))
+    const currentHash = hashActionInput(pending.request, normalizeEffectiveInput(current, pending.request))
     if (currentHash !== pending.operationHash) {
       return { error: '操作参数已变更，请重新发起操作' }
     }
@@ -288,7 +290,8 @@ export class CapabilityInvoker {
     // P0-B：去重/审批基于规范化后的“实际执行参数”，而不是原始 request.input
     const effectiveInput = normalizeEffectiveInput(view, request)
     const effectiveRequest: CapabilityInvokeRequest = { ...request, input: effectiveInput }
-    const inputHash = hashInvokeInput(effectiveInput)
+    const inputHash = hashActionInput(request, effectiveInput)
+    const expectedBinding = capabilityBindingFingerprint(view)
 
     // 写操作结果未知时禁止自动重试，避免底层副作用未停止时重复提交
     const writeKey = `${request.capabilityId}|${inputHash}`
@@ -390,12 +393,14 @@ export class CapabilityInvoker {
       )
     }
     // 获槽后复核：等待期间可能被取消、禁用、撤权或换版
-    const current = this.options.registry.resolve(request.capabilityId) ?? resolved?.view
+    const current = this.options.registry.resolve(request.capabilityId)
     const currentGate = current ? this.checkGates(current, request.input) : null
-    if (!current || current.state.status !== 'active' || currentGate) {
-      const code = current ? (currentGate?.code ?? 'capability_unavailable') : 'capability_unavailable'
+    const bindingChanged = !current || capabilityBindingFingerprint(current) !== expectedBinding
+    if (!current || bindingChanged || current.state.status !== 'active' || currentGate) {
+      const code = current && !bindingChanged ? (currentGate?.code ?? 'capability_unavailable') : 'capability_unavailable'
+      const message = bindingChanged ? '能力执行绑定已失效，请重新发起操作' : (currentGate?.message ?? '能力当前不可用')
       return abandonBeforeExec(
-        this.failFor(new Error(currentGate?.message ?? '能力当前不可用'), effectiveRequest, code, startedAt, auditId),
+        this.failFor(new Error(message), effectiveRequest, code, startedAt, auditId),
         true
       )
     }
@@ -648,6 +653,7 @@ export class CapabilityInvoker {
       turnId: request.turnId,
       sessionId: request.sessionId,
       trigger: request.trigger,
+      operation: request.operation,
       ok: result.ok,
       errorCode: result.errorCode as CapabilityErrorCode | undefined,
       durationMs: result.durationMs,
@@ -760,6 +766,14 @@ function combineSignals(...signals: Array<AbortSignal | undefined>): AbortSignal
     signal.addEventListener('abort', () => controller.abort(signal.reason), { once: true })
   }
   return controller.signal
+}
+
+function capabilityBindingFingerprint(view: CapabilityView): string {
+  return view.descriptor.id + '@' + view.state.activeVersion + '#' + view.state.installedAt + '#' + (view.descriptor.runtime?.legacyId ?? '')
+}
+
+function hashActionInput(request: CapabilityInvokeRequest, input: unknown): string {
+  return hashInvokeInput({ operation: request.operation ?? null, input })
 }
 
 function formatApprovalSummary(

@@ -434,8 +434,9 @@ export class PluginRegistry {
   }
 
   /** 更新引擎快照并通知所有活跃插件 */
-  updateEngineSnapshot(snapshot: EngineSnapshot): void {
+  updateEngineSnapshot(snapshot: EngineSnapshot, invokeHooks = true): void {
     this.engineSnapshot = snapshot
+    if (!invokeHooks) return
     const active = this.listActive()
     for (const instance of active) {
       if (instance.grantedPermissions.includes('engine_read') && instance.hooks.onEngineUpdate) {

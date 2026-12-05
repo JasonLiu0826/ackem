@@ -319,6 +319,7 @@ async function runCompanionTurnInner(
         if (extCoordinator) {
           const webMapped = await invokeMappedLegacy({
             extensionId: 'ackem/web-search@1.0.0',
+            operation: 'ackem/web-search@1.0.0',
             turnId,
             sessionId,
             trigger: { type: 'keyword', detail: 'channel:qq-search' },
