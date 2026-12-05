@@ -177,7 +177,8 @@ export async function bootCapabilityRegistry(input: {
   const registry = new CapabilityRegistry(input.dataRoot)
   const legacyViews = adaptLegacyExtensions(input.skills, input.plugins)
   materializeLegacyCards(input.dataRoot, legacyViews, BUILTIN_CAPABILITY_DESCRIPTORS)
-  await registry.boot(legacyViews, BUILTIN_CAPABILITY_DESCRIPTORS)
+  // 磁盘卡片是唯一注册来源；旧 views 只用于本次物化，不再进入 Registry 状态
+  await registry.boot([], BUILTIN_CAPABILITY_DESCRIPTORS)
   setCapabilityRegistry(registry)
   // 能力列表/状态变化推送到渲染层，设置·能力页与路由面板共用
   registry.onChange((views) => {
