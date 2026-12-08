@@ -1,4 +1,3 @@
-import { runSharedWebSearch } from '../../../../../ackemcode/webSearch'
 import { randomUUID } from 'node:crypto'
 import { getCapabilityInvoker, getCapabilityRegistry } from '../../../../../capabilities/runtime'
 import { recordLegacyFallback } from '../../../../../capabilities/legacyFallback'
@@ -75,9 +74,7 @@ export async function searchWebWithMeta(
     return { results, engine: provider ?? 'capability' }
   }
   recordLegacyFallback({ site: 'search', ref: 'builtin/search@1.0.0', reason: 'capability_not_ready' })
-  const searched = await runSharedWebSearch({ query: q, ...filters })
-  if (!searched.ok) throw new Error(searched.output)
-  return { results: (searched.hits ?? []).map(hit => ({ title: hit.title, url: hit.url, snippet: hit.snippet ?? '' })), engine: searched.provider ?? 'web-search' }
+  throw new Error('能力层尚未就绪，搜索已拒绝')
 }
 
 export function formatSearchResults(results: SearchResult[]): string {
