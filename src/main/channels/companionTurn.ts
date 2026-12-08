@@ -294,6 +294,7 @@ async function runCompanionTurnInner(
       if (extCoordinator) {
         const weatherMapped = await invokeMappedLegacy({
           extensionId: 'ackem/weather-sense@0.0.1',
+          operation: 'ackem/weather-sense@0.0.1',
           turnId,
           sessionId,
           trigger: { type: 'event', detail: 'channel:weather' },
