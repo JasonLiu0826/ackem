@@ -82,6 +82,9 @@ export async function executeSkillToolCallDetailed(
   const coordinator = getExtensionsCoordinator()
   const registry = getCapabilityRegistry()
   const invoker = getCapabilityInvoker()
+  if (!registry) {
+    return { ok: false, output: '', error: '能力层尚未就绪，工具调用已拒绝', injectToContext: false, events: [], durationMs: 0 }
+  }
 
   if (context?.exposedToolNames && !context.exposedToolNames.includes(toolName)) {
     return {

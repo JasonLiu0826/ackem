@@ -20,6 +20,12 @@ import { appendCapabilityAudit } from './audit'
 
 let currentRegistry: CapabilityRegistry | null = null
 let currentInvoker: CapabilityInvoker | null = null
+type CapabilityBootStatus = 'booting' | 'ready' | 'failed'
+let currentBootStatus: CapabilityBootStatus = 'booting'
+
+export function capabilityBootStatus(): CapabilityBootStatus {
+  return currentBootStatus
+}
 
 export function getCapabilityRegistry(): CapabilityRegistry | null {
   return currentRegistry
@@ -49,7 +55,9 @@ export function capabilityExecutionGate(
 ): { allowed: boolean; reason?: string } {
   const registry = currentRegistry
   // P0：注册表未就绪时 fail-closed，后台/旧入口不得默认放行
-  if (!registry) return { allowed: false, reason: 'capability_registry_not_ready' }
+  if (!registry) {
+    return { allowed: false, reason: currentBootStatus === 'failed' ? 'capability_boot_failed' : 'capability_booting' }
+  }
   const result = registry.lookup(extensionId)
   if (result.kind === 'ambiguous') return { allowed: false, reason: 'capability_ambiguous' }
   if (result.kind === 'missing') return { allowed: true }
@@ -193,8 +201,14 @@ export async function bootCapabilityRegistry(input: {
   migrateSplitReminderState(input.dataRoot, reminderTargets, { slug: 'schedule' })
   materializeLegacyCards(input.dataRoot, legacyViews, builtinDescriptors)
   // 磁盘卡片是唯一注册来源；旧 views 只用于本次物化，不再进入 Registry 状态
-  await registry.boot([], builtinDescriptors)
+  try {
+    await registry.boot([], builtinDescriptors)
+  } catch (error) {
+    currentBootStatus = 'failed'
+    throw error
+  }
   setCapabilityRegistry(registry)
+  currentBootStatus = 'ready'
   // 能力列表/状态变化推送到渲染层，设置·能力页与路由面板共用
   registry.onChange((views) => {
     try {

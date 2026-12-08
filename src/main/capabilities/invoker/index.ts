@@ -21,6 +21,7 @@ interface PendingApproval {
   summary: string
   expiresAt: number
   approved: boolean
+  bindingFingerprint: string
   resolved?: { view: CapabilityView; executor: CapabilityExecutor }
 }
 
@@ -250,6 +251,9 @@ export class CapabilityInvoker {
     }
     if (current.state.activeVersion !== pending.capabilityVersion) {
       return { error: '能力版本已变更，请重新发起操作' }
+    }
+    if (capabilityBindingFingerprint(current) !== pending.bindingFingerprint) {
+      return { error: '能力执行绑定已变更，请重新发起操作' }
     }
     const approvalGate = this.checkGates(current, pending.request.input)
     if (approvalGate) {
@@ -562,6 +566,7 @@ export class CapabilityInvoker {
       summary,
       expiresAt,
       approved: false,
+      bindingFingerprint: capabilityBindingFingerprint(view),
       resolved
     })
     const result: CapabilityInvokeResult = {

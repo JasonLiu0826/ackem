@@ -10,6 +10,7 @@ import {
   invokeSurfaceWidget,
   unregisterSurfaceWidgetSession
 } from './extensions/openforu/surface/surfaceWidgetRuntime'
+import { getCapabilityInvoker, getCapabilityRegistry } from './capabilities/runtime'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const log = createLogger('extensionSurface')
@@ -29,6 +30,34 @@ function surfacePreloadPath(): string {
   return join(__dirname, '../preload/surfacePreload.cjs')
 }
 
+/** Surface 动作也是能力副作用入口：禁用/撤权/审批统一由 Invoker 判断。 */
+export async function invokeSurfaceWidgetGoverned(
+  extensionId: string,
+  action: string,
+  payload?: unknown
+): Promise<{ ok: boolean; state?: unknown; error?: string }> {
+  const invoker = getCapabilityInvoker()
+  const registry = getCapabilityRegistry()
+  if (!invoker || !registry || registry.lookup(extensionId).kind !== 'found') {
+    return { ok: false, error: 'capability_unavailable' }
+  }
+  const turnId = `surface:${extensionId}:${Date.now()}`
+  const invoked = await invoker.invokeLegacy({
+    extensionId,
+    turnId,
+    sessionId: 'surface',
+    operation: `surface:${action}`,
+    trigger: { type: 'explicit', detail: 'surface:invoke' },
+    input: { action, data: payload ?? null },
+    executor: async () => {
+      const result = invokeSurfaceWidget(extensionId, action, payload)
+      if (!result.ok) throw new Error(result.error ?? 'surface action failed')
+      return { output: undefined, data: result }
+    }
+  })
+  if (!invoked.ok) return { ok: false, error: invoked.errorMessage ?? invoked.errorCode ?? 'capability_failed' }
+  return invoked.data as { ok: boolean; state?: unknown; error?: string }
+}
 export function registerSurfaceIpc(): void {
   if (surfaceIpcRegistered) return
   surfaceIpcRegistered = true
@@ -45,12 +74,12 @@ export function registerSurfaceIpc(): void {
     return { ok: true }
   })
 
-  ipcMain.handle('surface:invoke', (event, payload: { action?: string; data?: unknown }) => {
+  ipcMain.handle('surface:invoke', async (event, payload: { action?: string; data?: unknown }) => {
     const ctx = surfaceContextByWebContentsId.get(event.sender.id)
     if (!ctx) return { ok: false, error: 'no surface context' }
     const action = String(payload?.action ?? '').trim()
     if (!action) return { ok: false, error: 'action 为空' }
-    return invokeSurfaceWidget(ctx.extensionId, action, payload?.data)
+    return invokeSurfaceWidgetGoverned(ctx.extensionId, action, payload?.data)
   })
 
   ipcMain.handle('surface:getState', (event) => {
