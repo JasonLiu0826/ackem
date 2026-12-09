@@ -16,8 +16,8 @@ const ARCHIVED = new Set<string>([...ARCHIVED_SKILL_IDS, ...ARCHIVED_PLUGIN_IDS]
 export function writeJsonAtomic(path: string, value: unknown): void {
   mkdirSync(dirname(path), { recursive: true })
   const tmp = `${path}.tmp-${process.pid}-${Date.now()}`
-  writeFileSync(tmp, JSON.stringify(value, null, 2), 'utf8')
   try {
+    writeFileSync(tmp, JSON.stringify(value, null, 2), 'utf8')
     renameSync(tmp, path)
   } catch (error) {
     try {

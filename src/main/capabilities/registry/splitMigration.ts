@@ -13,6 +13,12 @@ export interface SplitCardParent {
   slug: string
 }
 
+export interface SplitMigrationResult {
+  migrated: number
+  preserved: number
+  errors: Array<{ id: string; error: string }>
+}
+
 /**
  * 一次性拆卡迁移：旧父卡（日程）被禁用/挂起时，新拆出的子卡若还没有自己的 state，
  * 继承父卡的启停与授权意图；已有子卡 state 一律保留。
@@ -21,25 +27,28 @@ export function migrateSplitReminderState(
   dataRoot: string,
   targets: SplitCardTarget[],
   parent: SplitCardParent
-): { migrated: number; preserved: number } {
+): SplitMigrationResult {
+  const result: SplitMigrationResult = { migrated: 0, preserved: 0, errors: [] }
   const parentPath = join(dataRoot, 'capabilities', 'builtin', parent.slug, 'state.json')
-  if (!existsSync(parentPath)) return { migrated: 0, preserved: 0 }
+  if (!existsSync(parentPath)) return result
   let parentState: CapabilityState
   try {
     parentState = JSON.parse(readFileSync(parentPath, 'utf8')) as CapabilityState
-  } catch {
-    return { migrated: 0, preserved: 0 }
+  } catch (error) {
+    result.errors.push({
+      id: `builtin/${parent.slug}`,
+      error: error instanceof Error ? error.message : String(error)
+    })
+    return result
   }
   if (parentState.status !== 'disabled' && parentState.status !== 'suspended') {
-    return { migrated: 0, preserved: 0 }
+    return result
   }
 
-  let migrated = 0
-  let preserved = 0
   for (const target of targets) {
     const statePath = join(dataRoot, 'capabilities', 'builtin', target.slug, 'state.json')
     if (existsSync(statePath)) {
-      preserved += 1
+      result.preserved += 1
       continue
     }
     const next: CapabilityState = {
@@ -51,8 +60,15 @@ export function migrateSplitReminderState(
       history: [...parentState.history],
       lastError: parentState.lastError
     }
-    writeJsonAtomic(statePath, next)
-    migrated += 1
+    try {
+      writeJsonAtomic(statePath, next)
+      result.migrated += 1
+    } catch (error) {
+      result.errors.push({
+        id: target.capabilityId,
+        error: error instanceof Error ? error.message : String(error)
+      })
+    }
   }
-  return { migrated, preserved }
+  return result
 }

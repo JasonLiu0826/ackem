@@ -221,9 +221,13 @@ async function bootCapabilityRegistryInternal(input: {
   const reminderTargets = builtinDescriptors
     .filter((descriptor) => /(?:sedentary|drink-water|late-night)-reminder@/.test(descriptor.id))
     .map((descriptor) => ({ capabilityId: descriptor.id, slug: descriptor.slug, version: descriptor.version }))
-  migrateSplitReminderState(input.dataRoot, reminderTargets, { slug: 'schedule' })
+  const splitMigration = migrateSplitReminderState(input.dataRoot, reminderTargets, { slug: 'schedule' })
   const materialized = materializeLegacyCards(input.dataRoot, legacyViews, builtinDescriptors)
-  currentBootWarnings = materialized.errors
+  currentBootWarnings = [...splitMigration.errors, ...materialized.errors]
+  if (currentBootWarnings.length > 0) {
+    const detail = currentBootWarnings.map((item) => item.id + ': ' + item.error).join('; ')
+    throw new Error('能力迁移失败，已终止本次启动：' + detail)
+  }
   // 磁盘卡片是唯一注册来源；旧 views 只用于本次物化，不再进入 Registry 状态
   try {
     await registry.boot([], builtinDescriptors)
