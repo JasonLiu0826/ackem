@@ -301,6 +301,22 @@ export class CapabilityRegistry {
   }
 
   /** 卸载/归档/实现替换：推进安装代次，使旧审批与旧绑定失效。 */
+  /** 磁盘失效失败时的最后防线：内存强制 disabled 并推进代次，保证同进程旧审批/新调用零执行。 */
+  forceInvalidateInMemory(idOrKey: string): boolean {
+    const result = this.lookup(idOrKey)
+    if (result.kind !== 'found') return false
+    const key = `${result.view.descriptor.source}/${result.view.descriptor.slug}`
+    const entry = this.entries.get(key)
+    if (!entry) return false
+    entry.state = {
+      ...entry.state,
+      status: 'disabled',
+      installedAt: this.now().toISOString()
+    }
+    entry.view = toCapabilityView(entry.descriptor, entry.state)
+    this.emit()
+    return true
+  }
   async invalidateInstallation(idOrKey: string): Promise<CapabilityView | { error: string }> {
     const result = this.lookup(idOrKey)
     if (result.kind !== 'found') return { error: '能力不存在或解析冲突' }

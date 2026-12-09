@@ -80,17 +80,32 @@ export function capabilityExecutionGate(
 }
 
 /** 卸载/归档/删除入口调用：立即禁用对应能力卡，旧审批与新调用都失效。 */
-export async function disableCapabilityForExtension(extensionId: string): Promise<boolean> {
+export async function disableCapabilityForExtension(
+  extensionId: string
+): Promise<{ ok: boolean; error?: string }> {
   const registry = currentRegistry
-  if (!registry) return false
+  if (!registry) return { ok: false, error: 'capability_registry_not_ready' }
   const lookup = registry.lookup(extensionId)
-  if (lookup.kind !== 'found') return false
-  if (lookup.view.state.status !== 'disabled') {
-    const result = await registry.disable(lookup.view.descriptor.id)
-    if ('error' in result) return false
+  if (lookup.kind !== 'found') return { ok: false, error: 'capability_unmapped' }
+  const capabilityId = lookup.view.descriptor.id
+  try {
+    if (lookup.view.state.status !== 'disabled') {
+      const result = await registry.disable(capabilityId)
+      if ('error' in result) {
+        registry.forceInvalidateInMemory(capabilityId)
+        return { ok: false, error: `disable_failed: ${result.error}` }
+      }
+    }
+    const invalidated = await registry.invalidateInstallation(capabilityId)
+    if ('error' in invalidated) {
+      registry.forceInvalidateInMemory(capabilityId)
+      return { ok: false, error: `invalidate_failed: ${invalidated.error}` }
+    }
+    return { ok: true }
+  } catch (error) {
+    registry.forceInvalidateInMemory(capabilityId)
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
   }
-  const invalidated = await registry.invalidateInstallation(lookup.view.descriptor.id)
-  return !('error' in invalidated)
 }
 
 /** 启动时把 archived 扩展对应的能力卡置为 disabled，避免重启复活。 */

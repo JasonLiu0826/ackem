@@ -14,7 +14,11 @@ export async function uninstallPluginLifecycle(
   id: string
 ): Promise<{ ok: boolean; error?: string }> {
   const result = await coordinator.plugins.uninstall(id)
-  if (result.ok) await disableCapabilityForExtension(id)
+  if (!result.ok) return result
+  const invalidation = await disableCapabilityForExtension(id)
+  if (!invalidation.ok) {
+    return { ok: false, error: '卸载已完成，但能力失效失败：' + (invalidation.error ?? 'unknown') }
+  }
   return result
 }
 
@@ -24,6 +28,10 @@ export async function removeUpluginLifecycle(
   id: string
 ): Promise<{ ok: boolean; error?: string }> {
   const result = await ext.openforu.removeUplugin(id)
-  if (result.ok) await disableCapabilityForExtension(id)
+  if (!result.ok) return result
+  const invalidation = await disableCapabilityForExtension(id)
+  if (!invalidation.ok) {
+    return { ok: false, error: '删除已完成，但能力失效失败：' + (invalidation.error ?? 'unknown') }
+  }
   return result
 }
