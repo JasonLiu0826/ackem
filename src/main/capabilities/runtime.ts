@@ -23,6 +23,11 @@ let currentInvoker: CapabilityInvoker | null = null
 type CapabilityBootStatus = 'booting' | 'ready' | 'failed'
 let currentBootStatus: CapabilityBootStatus = 'booting'
 
+let currentBootWarnings: Array<{ id: string; error: string }> = []
+
+export function capabilityBootWarnings(): Array<{ id: string; error: string }> {
+  return currentBootWarnings
+}
 export function capabilityBootStatus(): CapabilityBootStatus {
   return currentBootStatus
 }
@@ -197,6 +202,8 @@ export async function bootCapabilityRegistry(input: {
     return await bootCapabilityRegistryInternal(input)
   } catch (error) {
     currentBootStatus = 'failed'
+    setCapabilityRegistry(null)
+    setCapabilityInvoker(null)
     throw error
   }
 }
@@ -215,7 +222,8 @@ async function bootCapabilityRegistryInternal(input: {
     .filter((descriptor) => /(?:sedentary|drink-water|late-night)-reminder@/.test(descriptor.id))
     .map((descriptor) => ({ capabilityId: descriptor.id, slug: descriptor.slug, version: descriptor.version }))
   migrateSplitReminderState(input.dataRoot, reminderTargets, { slug: 'schedule' })
-  materializeLegacyCards(input.dataRoot, legacyViews, builtinDescriptors)
+  const materialized = materializeLegacyCards(input.dataRoot, legacyViews, builtinDescriptors)
+  currentBootWarnings = materialized.errors
   // 磁盘卡片是唯一注册来源；旧 views 只用于本次物化，不再进入 Registry 状态
   try {
     await registry.boot([], builtinDescriptors)
@@ -223,7 +231,6 @@ async function bootCapabilityRegistryInternal(input: {
     currentBootStatus = 'failed'
     throw error
   }
-  setCapabilityRegistry(registry)
   // 能力列表/状态变化推送到渲染层，设置·能力页与路由面板共用
   registry.onChange((views) => {
     try {
@@ -237,7 +244,6 @@ async function bootCapabilityRegistryInternal(input: {
     registry,
     onAudit: (event) => appendCapabilityAudit(input.dataRoot, event)
   })
-  setCapabilityInvoker(invoker)
 
   if (input.legacySkillExecutor) {
     for (const view of registry.list()) {
@@ -316,6 +322,8 @@ async function bootCapabilityRegistryInternal(input: {
     }
   }
 
+  setCapabilityRegistry(registry)
+  setCapabilityInvoker(invoker)
   currentBootStatus = 'ready'
   return { registry, invoker }
 }

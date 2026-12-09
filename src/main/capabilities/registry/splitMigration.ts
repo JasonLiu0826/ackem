@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { CapabilityState } from '../../../shared/capabilities'
+import { writeJsonAtomic } from './materialize'
 
 export interface SplitCardTarget {
   capabilityId: string
@@ -36,13 +37,11 @@ export function migrateSplitReminderState(
   let migrated = 0
   let preserved = 0
   for (const target of targets) {
-    const dir = join(dataRoot, 'capabilities', 'builtin', target.slug)
-    const statePath = join(dir, 'state.json')
+    const statePath = join(dataRoot, 'capabilities', 'builtin', target.slug, 'state.json')
     if (existsSync(statePath)) {
       preserved += 1
       continue
     }
-    mkdirSync(dir, { recursive: true })
     const next: CapabilityState = {
       ...parentState,
       slug: target.slug,
@@ -52,7 +51,7 @@ export function migrateSplitReminderState(
       history: [...parentState.history],
       lastError: parentState.lastError
     }
-    writeFileSync(statePath, JSON.stringify(next, null, 2), 'utf8')
+    writeJsonAtomic(statePath, next)
     migrated += 1
   }
   return { migrated, preserved }

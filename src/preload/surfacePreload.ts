@@ -35,10 +35,12 @@ contextBridge.exposeInMainWorld('ackem', {
       ipcRenderer.invoke('surface:close') as Promise<{ ok: boolean }>
   },
   surface: {
-    invoke: (action: string, payload?: unknown): Promise<{ ok: boolean; state?: Record<string, unknown> }> =>
+    invoke: (action: string, payload?: unknown): Promise<{ ok: boolean; state?: Record<string, unknown>; error?: string; approvalId?: string }> =>
       ipcRenderer.invoke('surface:invoke', { action, data: payload }) as Promise<{
         ok: boolean
         state?: Record<string, unknown>
+        error?: string
+        approvalId?: string
       }>,
     getState: (): Promise<Record<string, unknown> | null> =>
       ipcRenderer.invoke('surface:getState') as Promise<Record<string, unknown> | null>,

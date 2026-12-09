@@ -5,6 +5,7 @@ import { getCapabilityInvoker, getCapabilityRegistry } from '../capabilities/run
 import { CapabilityCandidateStore } from '../capabilities/candidates'
 import { appendUnifiedChatMessage } from '../chat/unifiedChatHistory'
 import { legacyFallbackStats } from '../capabilities/legacyFallback'
+import { capabilityBootWarnings } from '../capabilities/runtime'
 
 type SetStatusInput = { id: string; status: 'active' | 'suspended' | 'disabled' }
 
@@ -160,6 +161,12 @@ export function registerCapabilityIpc(): void {
       return { ok: result.ok, result }
     }
   )
+
+  ipcMain.handle('capabilities:boot-warnings', (event) => {
+    const untrusted = assertTrustedSender(event)
+    if (untrusted) return []
+    return capabilityBootWarnings()
+  })
 
   ipcMain.handle('capabilities:legacy-fallbacks', (event) => {
     const untrusted = assertTrustedSender(event)

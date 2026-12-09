@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import type { CapabilityDescriptor, CapabilityView } from '../../../shared/capabilities'
 import { ARCHIVED_PLUGIN_IDS, ARCHIVED_SKILL_IDS } from '../../../shared/archivedExtensions'
 
@@ -11,6 +11,23 @@ export interface MaterializeResult {
 }
 
 const ARCHIVED = new Set<string>([...ARCHIVED_SKILL_IDS, ...ARCHIVED_PLUGIN_IDS])
+
+/** 原子写 JSON：临时文件 + rename；失败清理临时文件，不留下半成品。 */
+export function writeJsonAtomic(path: string, value: unknown): void {
+  mkdirSync(dirname(path), { recursive: true })
+  const tmp = `${path}.tmp-${process.pid}-${Date.now()}`
+  writeFileSync(tmp, JSON.stringify(value, null, 2), 'utf8')
+  try {
+    renameSync(tmp, path)
+  } catch (error) {
+    try {
+      rmSync(tmp, { force: true })
+    } catch {
+      /* ignore */
+    }
+    throw error
+  }
+}
 
 /**
  * 把旧注册表 adapter 生成的能力卡片物化到磁盘，让后续启动不再依赖旧注册表扫描。
@@ -54,8 +71,7 @@ export function materializeLegacyCards(
         try {
           const statePath = join(dataRoot, 'capabilities', target.source, target.slug, 'state.json')
           if (!existsSync(statePath)) {
-            mkdirSync(join(dataRoot, 'capabilities', target.source, target.slug), { recursive: true })
-            writeFileSync(statePath, JSON.stringify({ ...state, slug: target.slug }, null, 2), 'utf8')
+            writeJsonAtomic(statePath, { ...state, slug: target.slug })
             result.statesMigrated += 1
           }
         } catch (error) {
@@ -68,6 +84,7 @@ export function materializeLegacyCards(
       result.skipped += 1
       continue
     }
+    let createdCard = false
     try {
       const versionDir = join(
         dataRoot,
@@ -80,14 +97,22 @@ export function materializeLegacyCards(
       const statePath = join(dataRoot, 'capabilities', descriptor.source, descriptor.slug, 'state.json')
       mkdirSync(versionDir, { recursive: true })
       if (!existsSync(capabilityPath)) {
-        writeFileSync(capabilityPath, JSON.stringify(descriptor, null, 2), 'utf8')
+        writeJsonAtomic(capabilityPath, descriptor)
+        createdCard = true
       }
       if (!existsSync(statePath)) {
-        mkdirSync(join(dataRoot, 'capabilities', descriptor.source, descriptor.slug), { recursive: true })
-        writeFileSync(statePath, JSON.stringify(state, null, 2), 'utf8')
+        writeJsonAtomic(statePath, state)
       }
       result.written += 1
     } catch (error) {
+      // 状态写入失败时撤销本次新建的卡片，避免“无 state 的卡”被默认激活
+      if (createdCard) {
+        try {
+          rmSync(join(dataRoot, 'capabilities', descriptor.source, descriptor.slug, descriptor.version, 'capability.json'), { force: true })
+        } catch {
+          /* ignore */
+        }
+      }
       result.errors.push({
         id: descriptor.id,
         error: error instanceof Error ? error.message : String(error)
