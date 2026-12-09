@@ -5,6 +5,7 @@ import { resolveDataRoot } from '../../paths'
 import { loadSettings } from '../../settings'
 import { broadcastToRenderers } from '../../uiWindow'
 import { getExtensionsCoordinator } from '../runtime'
+import { removeUpluginLifecycle } from '../lifecycle'
 import type { OpenForUExtensionRow } from '../../../shared/openforuExtensions'
 import { isOpenForUConfigured, isOpenForUAgentCoreEnabled, OPENFORU_NOT_CONFIGURED_MSG } from '../../../shared/openforuConfig'
 import { OpenForUCoordinator } from './coordinator'
@@ -659,7 +660,7 @@ export function registerOpenForUIpc(): void {
       if (!ext.openforu.getUplugin(payload.id)) {
         await ext.openforu.scanUplugins()
       }
-      const result = await ext.openforu.removeUplugin(payload.id)
+      const result = await removeUpluginLifecycle(ext, payload.id)
       if (result.ok) broadcastToRenderers('openforu:notify', { text: `已删除 Plugin ${payload.id}` })
       return result
     }

@@ -15,6 +15,7 @@ import { CapabilityRegistry } from './registry'
 import { broadcastToRenderers } from '../rendererBroadcast'
 import { CapabilityInvoker } from './invoker'
 import { recordLegacyFallback } from './legacyFallback'
+import { ARCHIVED_PLUGIN_IDS, ARCHIVED_SKILL_IDS } from '../../shared/archivedExtensions'
 import type { CapabilityExecutor } from './invoker/types'
 import { appendCapabilityAudit } from './audit'
 
@@ -78,6 +79,31 @@ export function capabilityExecutionGate(
   return { allowed: true }
 }
 
+/** 卸载/归档/删除入口调用：立即禁用对应能力卡，旧审批与新调用都失效。 */
+export async function disableCapabilityForExtension(extensionId: string): Promise<boolean> {
+  const registry = currentRegistry
+  if (!registry) return false
+  const lookup = registry.lookup(extensionId)
+  if (lookup.kind !== 'found') return false
+  if (lookup.view.state.status !== 'disabled') {
+    const result = await registry.disable(lookup.view.descriptor.id)
+    if ('error' in result) return false
+  }
+  const invalidated = await registry.invalidateInstallation(lookup.view.descriptor.id)
+  return !('error' in invalidated)
+}
+
+/** 启动时把 archived 扩展对应的能力卡置为 disabled，避免重启复活。 */
+async function disableArchivedCapabilities(registry: CapabilityRegistry): Promise<void> {
+  const archived = new Set<string>([...ARCHIVED_SKILL_IDS, ...ARCHIVED_PLUGIN_IDS])
+  for (const view of registry.list()) {
+    if (view.state.status === 'disabled') continue
+    const legacyId = view.descriptor.runtime?.legacyId
+    if (archived.has(view.descriptor.id) || (legacyId && archived.has(legacyId))) {
+      await registry.disable(view.descriptor.id).catch(() => {})
+    }
+  }
+}
 export function isCapabilityExecutionAllowed(extensionId: string): boolean {
   return capabilityExecutionGate(extensionId).allowed
 }
@@ -326,6 +352,7 @@ async function bootCapabilityRegistryInternal(input: {
     }
   }
 
+  await disableArchivedCapabilities(registry)
   setCapabilityRegistry(registry)
   setCapabilityInvoker(invoker)
   currentBootStatus = 'ready'

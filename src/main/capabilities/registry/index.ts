@@ -300,6 +300,25 @@ export class CapabilityRegistry {
     })
   }
 
+  /** 卸载/归档/实现替换：推进安装代次，使旧审批与旧绑定失效。 */
+  async invalidateInstallation(idOrKey: string): Promise<CapabilityView | { error: string }> {
+    const result = this.lookup(idOrKey)
+    if (result.kind !== 'found') return { error: '能力不存在或解析冲突' }
+    const key = `${result.view.descriptor.source}/${result.view.descriptor.slug}`
+    const entry = this.entries.get(key)
+    if (!entry) return { error: '能力不存在' }
+    const previous = entry.state
+    const next = { ...previous, installedAt: this.now().toISOString() }
+    try {
+      this.stateStore.write(entry.source, entry.slug, next)
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error) }
+    }
+    entry.state = next
+    entry.view = toCapabilityView(entry.descriptor, next)
+    this.emit()
+    return entry.view
+  }
   async disable(idOrKey: string): Promise<CapabilityView | { error: string }> {
     const entry = this.entry(idOrKey)
     if (!entry) return { error: '能力不存在' }

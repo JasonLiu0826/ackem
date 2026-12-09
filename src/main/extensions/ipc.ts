@@ -1,6 +1,7 @@
 // [extensions/ipc] — 扩展模块的 IPC 处理器
 //
 // 在主 IPC (ipc.ts) 中调用 registerExtensionIpc() 即可挂载所有扩展相关通道。
+import { uninstallPluginLifecycle } from './lifecycle'
 // 约定：所有扩展通道以 "ext:" 为前缀。
 
 import { ipcMain } from 'electron'
@@ -129,7 +130,7 @@ export function registerExtensionIpc(coordinator: ExtensionsCoordinator): void {
   })
 
   ipcMain.handle('ext:plugins:uninstall', async (_e, id: string) => {
-    return coordinator.plugins.uninstall(id)
+    return uninstallPluginLifecycle(coordinator, id)
   })
 
   ipcMain.handle('ext:plugins:pendingPermissions', (_e, id: string): PluginPermission[] => {
