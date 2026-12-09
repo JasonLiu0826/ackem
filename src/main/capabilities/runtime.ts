@@ -192,6 +192,22 @@ export async function bootCapabilityRegistry(input: {
   legacySkillExecutor?: LegacySkillExecutor
   legacyPluginHookExecutor?: LegacyPluginHookExecutor
 }): Promise<{ registry: CapabilityRegistry; invoker: CapabilityInvoker }> {
+  currentBootStatus = 'booting'
+  try {
+    return await bootCapabilityRegistryInternal(input)
+  } catch (error) {
+    currentBootStatus = 'failed'
+    throw error
+  }
+}
+
+async function bootCapabilityRegistryInternal(input: {
+  dataRoot: string
+  skills: SkillInstance[]
+  plugins: PluginInstance[]
+  legacySkillExecutor?: LegacySkillExecutor
+  legacyPluginHookExecutor?: LegacyPluginHookExecutor
+}): Promise<{ registry: CapabilityRegistry; invoker: CapabilityInvoker }> {
   const registry = new CapabilityRegistry(input.dataRoot)
   const builtinDescriptors = [...BUILTIN_CAPABILITY_DESCRIPTORS, ...LEGACY_COMPAT_CAPABILITY_DESCRIPTORS]
   const legacyViews = adaptLegacyExtensions(input.skills, input.plugins)
@@ -208,7 +224,6 @@ export async function bootCapabilityRegistry(input: {
     throw error
   }
   setCapabilityRegistry(registry)
-  currentBootStatus = 'ready'
   // 能力列表/状态变化推送到渲染层，设置·能力页与路由面板共用
   registry.onChange((views) => {
     try {
@@ -301,6 +316,7 @@ export async function bootCapabilityRegistry(input: {
     }
   }
 
+  currentBootStatus = 'ready'
   return { registry, invoker }
 }
 

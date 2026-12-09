@@ -5,7 +5,7 @@ import type { SkillResult } from '../skills/types'
 import { recordDispatchTrigger } from './dispatchSession'
 import { publishExtensionTriggeredById } from '../../extensionTriggerBus'
 import { notifyExtensionInvoke } from '../extensionInvokeToast'
-import { getCapabilityInvoker, getCapabilityRegistry, isCapabilityExecutionAllowed } from '../../capabilities/runtime'
+import { capabilityBootStatus, getCapabilityInvoker, getCapabilityRegistry, isCapabilityExecutionAllowed } from '../../capabilities/runtime'
 import { recordLegacyFallback } from '../../capabilities/legacyFallback'
 
 function resolveSkillContextInjection(result: SkillResult): string | undefined {
@@ -58,6 +58,13 @@ export async function executeDispatchedExtension(
   // P0-A：统一按“任意状态”解析；卡片存在但非 active 必须拒绝，禁止回退旧执行
   const capabilityRegistry = getCapabilityRegistry()
   const capabilityInvoker = getCapabilityInvoker()
+  if (!capabilityRegistry) {
+    return {
+      events: [],
+      ok: false,
+      errorCode: capabilityBootStatus() === 'failed' ? 'capability_boot_failed' : 'capability_booting'
+    }
+  }
   if (capabilityRegistry) {
     const resolution = capabilityRegistry.resolveForExecution(extensionId)
     if (resolution.kind === 'ambiguous') {
@@ -140,67 +147,10 @@ export async function executeDispatchedExtension(
       }
     }
 
-  if (capabilityRegistry) {
-    recordLegacyFallback({ site: 'dispatch', ref: extensionId, reason: 'capability_unmapped' })
-    return { events: [], ok: false, errorCode: 'capability_unavailable' }
-  }
-  const skillHandler = coordinator.getSkillHandler(extensionId)
-  if (skillHandler) {
-    const result = await coordinator.skills.execute({
-      invocationId: randomUUID(),
-      skillId: extensionId,
-      trigger: 'keyword',
-      triggerDetail: 'dispatch:auto_invoke',
-      userMessage,
-      snapshot,
-      args
-    })
-    const events = result.events ?? []
-    const contextInjection = resolveSkillContextInjection(result)
-    if (result.ok) {
-      const entry = coordinator.getDispatchCatalog().find((e) => e.id === extensionId)
-      notifyExtensionInvoke(extensionId, entry?.name ?? extensionId)
-    }
-    if (contextInjection) {
-      return { contextInjection, events, ok: result.ok, errorCode: result.ok ? undefined : 'plugin_failed' }
-    }
-    return { events, ok: result.ok, errorCode: result.ok ? undefined : 'plugin_failed' }
-  }
-
-  const pluginHooks = coordinator.plugins.get(extensionId)?.hooks
-  if (pluginHooks?.beforeUserMessage) {
-    try {
-      const hook = await pluginHooks.beforeUserMessage(userMessage, snapshot)
-      const injections = hook.contextInjections?.filter(Boolean) ?? []
-      publishExtensionTriggeredById(extensionId)
-      const entry = coordinator.getDispatchCatalog().find((e) => e.id === extensionId)
-      notifyExtensionInvoke(extensionId, entry?.name ?? extensionId)
-      return {
-        contextInjection: injections.length > 0 ? injections.join('\n\n') : undefined,
-        events: [],
-        errorCode: 'unverified_plugin_result'
-      }
-    } catch (err) {
-      const uplugin = coordinator.openforu.getUplugin(extensionId)
-      const fallback = uplugin?.meta?.injectTemplate?.trim()
-      if (fallback) {
-        return { contextInjection: fallback, events: [], errorCode: 'unverified_plugin_result' }
-      }
-      throw err
-    }
-  }
-
-  const upluginOnly = coordinator.openforu.getUplugin(extensionId)
-  const metaInject = upluginOnly?.meta?.injectTemplate?.trim()
-  if (metaInject) {
-    publishExtensionTriggeredById(extensionId)
-    return { contextInjection: metaInject, events: [], errorCode: 'unverified_plugin_result' }
-  }
-
-  return { events: [], ok: false, errorCode: 'plugin_not_executed' }
+  recordLegacyFallback({ site: 'dispatch', ref: extensionId, reason: 'capability_unmapped' })
+  return { events: [], ok: false, errorCode: 'capability_unavailable' }
 }
 
-/** llm_function_call 类扩展不在此执行，由 LLM tools 承接 */
 export function shouldExecuteImmediately(
   coordinator: ExtensionsCoordinator,
   extensionId: string

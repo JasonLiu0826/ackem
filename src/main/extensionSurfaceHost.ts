@@ -1,4 +1,5 @@
 import { BrowserWindow, ipcMain } from 'electron'
+import { randomUUID } from 'node:crypto'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -35,28 +36,38 @@ export async function invokeSurfaceWidgetGoverned(
   extensionId: string,
   action: string,
   payload?: unknown
-): Promise<{ ok: boolean; state?: unknown; error?: string }> {
+): Promise<{ ok: boolean; state?: unknown; error?: string; approvalId?: string }> {
   const invoker = getCapabilityInvoker()
   const registry = getCapabilityRegistry()
   if (!invoker || !registry || registry.lookup(extensionId).kind !== 'found') {
     return { ok: false, error: 'capability_unavailable' }
   }
-  const turnId = `surface:${extensionId}:${Date.now()}`
-  const invoked = await invoker.invokeLegacy({
-    extensionId,
-    turnId,
-    sessionId: 'surface',
-    operation: `surface:${action}`,
-    trigger: { type: 'explicit', detail: 'surface:invoke' },
-    input: { action, data: payload ?? null },
-    executor: async () => {
-      const result = invokeSurfaceWidget(extensionId, action, payload)
-      if (!result.ok) throw new Error(result.error ?? 'surface action failed')
-      return { output: undefined, data: result }
+  const turnId = `surface:${extensionId}:${randomUUID()}`
+  try {
+    const invoked = await invoker.invokeLegacy({
+      extensionId,
+      turnId,
+      sessionId: 'surface',
+      operation: `surface:${action}`,
+      trigger: { type: 'explicit', detail: 'surface:invoke' },
+      input: { action, data: payload ?? null },
+      executor: async () => {
+        const result = invokeSurfaceWidget(extensionId, action, payload)
+        if (!result.ok) throw new Error(result.error ?? 'surface action failed')
+        return { output: undefined, data: result }
+      }
+    })
+    if (!invoked.ok) {
+      return {
+        ok: false,
+        error: invoked.errorMessage ?? invoked.errorCode ?? 'capability_failed',
+        approvalId: invoked.approvalRequest?.approvalId
+      }
     }
-  })
-  if (!invoked.ok) return { ok: false, error: invoked.errorMessage ?? invoked.errorCode ?? 'capability_failed' }
-  return invoked.data as { ok: boolean; state?: unknown; error?: string }
+    return invoked.data as { ok: boolean; state?: unknown; error?: string }
+  } finally {
+    invoker.finishTurn(turnId)
+  }
 }
 export function registerSurfaceIpc(): void {
   if (surfaceIpcRegistered) return
