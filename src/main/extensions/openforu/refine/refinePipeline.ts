@@ -9,7 +9,7 @@ import { validateBundleWithSpec, formatValidationErrors } from '../agent/validat
 import { assertValidArtifactBundle } from '../agent/validateAgent'
 import { runSandboxProbeUpluginTool } from '../agent/tools/sandboxProbeUplugin'
 import { verifyDeployedExtension } from '../agent/verifyAgent'
-import type { OpenForULoader } from '../loader'
+import type { OpenForUSource } from '../loader'
 import { parseEvolveSpecFromInstruction, type EvolveSpec } from '../../../../shared/planEvolveSpec'
 import { formatDeliveryCard, formatFailureCard } from '../../../../shared/planDeliveryCard'
 import {
@@ -37,14 +37,14 @@ export type RefineApplyResult = {
   diffPreview?: string
 }
 
-function kindFromId(extensionId: string, loader: OpenForULoader): 'uskill' | 'uplugin' | null {
+function kindFromId(extensionId: string, loader: OpenForUSource): 'uskill' | 'uplugin' | null {
   if (loader.getUskil(extensionId)) return 'uskill'
   if (loader.getUplugin(extensionId)) return 'uplugin'
   return null
 }
 
 export async function previewRefine(
-  loader: OpenForULoader,
+  loader: OpenForUSource,
   extensionId: string,
   instruction: string,
   settings: AppSettings

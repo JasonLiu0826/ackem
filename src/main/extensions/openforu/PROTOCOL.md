@@ -131,7 +131,7 @@ uplugin + `ui.type === 'surface'` 时，Plan 生成 `plugin.meta.json.surface` �
 ```
 
 - **id 格式**：`u/<slug>@<semver>`，正则见 `openforu/types.ts` → `isValidUextensionId`
-- **缺 dispatch** → 不会进入 `getDispatchCatalog()` → 用户说关键词也 **不会被调度**
+- **缺 dispatch** → 不会进入 `bindings.currentCatalog()` → 用户说关键词也 **不会被调度**
 - **subtype**：OpenForU v1 固定 `keyword_hint`；`llm_function_call` 走 LLM tools，不由 dispatchExecutor 直接执行
 
 ### 3.3 skill.json 必填要点
@@ -399,6 +399,6 @@ Plan 对话文案：`触发验证通过` · `触发验证已跳过（快捷键�
 | Surface preload | `preload/surfacePreload.ts` |
 | 调度执行 | `dispatch/dispatchExecutor.ts` |
 | deploy verify | `openforu/agent/verifyAgent.ts` |
-| Catalog | `coordinator.getDispatchCatalog()` |
+| Catalog | `coordinator.bindings.currentCatalog()` |
 | 扩展中心 IPC | `openforu/ipc.ts`（`openforu:extensions:list` · `openforu:surface:open`） |
 | JP 用户偏好 | `policy/userProfile.ts` |

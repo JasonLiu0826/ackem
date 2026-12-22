@@ -164,7 +164,6 @@ export function getMainWindowWebContentsId(): number | null {
 }
 
 export function runMainApplication(): void {
-  process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
   registerBundledNativeDllPaths()
 
   app.on('second-instance', () => {

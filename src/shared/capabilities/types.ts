@@ -78,7 +78,16 @@ export interface CapabilityInvocationPolicy {
   toolName?: string
 }
 
+export interface CapabilitySchedule {
+  operation: string
+  ruleType: 'interval_ms' | 'daily_at'
+  rule: number | string
+  active_hours?: string
+}
+
 export interface CapabilityTriggers {
+  /** One card may own several independently timed operations. */
+  schedules?: CapabilitySchedule[]
   explicit?: string[]
   keywords?: string[]
   patterns?: string[]

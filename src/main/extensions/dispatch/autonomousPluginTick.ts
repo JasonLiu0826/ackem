@@ -24,7 +24,7 @@ export async function tickAutonomousPluginEntry(
 ): Promise<boolean> {
   if (entry.category !== 'plugin') return false
   const gate = capabilityExecutionGate(entry.id)
-  if (!gate.allowed) return false
+  if (!gate.allowed && gate.reason !== 'capability_unmapped') return false
 
   try {
     const invoker = getCapabilityInvoker()
@@ -43,7 +43,7 @@ export async function tickAutonomousPluginEntry(
           operation: entry.id,
           input: {},
           executor: async () => {
-            const ran = await coordinator.plugins.invokeOnEngineUpdate(entry.id, snapshot)
+            const ran = await coordinator.bindings.engineUpdate(entry.id, snapshot)
             if (!ran?.ok) throw new Error('plugin hook failed')
             return { output: undefined, data: ran }
           }

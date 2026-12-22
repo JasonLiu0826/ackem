@@ -1,9 +1,9 @@
-import type { PluginRegistry } from '../../../registry'
+import type { PluginInstallations } from '../../../installations'
 import { ensurePluginActive } from '../../ensurePluginActive'
 import { ensureVoiceIpc, stopVoiceService } from './bootstrap'
 import { TTS_VOICE_MANIFEST, TTS_VOICE_PLUGIN_ID } from './manifest'
 
-export async function registerBuiltinTtsVoice(registry: PluginRegistry): Promise<void> {
+export async function registerBuiltinTtsVoice(registry: PluginInstallations): Promise<void> {
   ensureVoiceIpc()
 
   const reg = await registry.registerBuiltin(TTS_VOICE_MANIFEST, {

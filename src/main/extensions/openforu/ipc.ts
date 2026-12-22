@@ -1,3 +1,5 @@
+import { extensionStatus } from '../../capabilities/status'
+import { disableCapabilityForExtension } from '../../capabilities/runtime'
 import { ipcMain } from 'electron'
 import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
@@ -585,7 +587,7 @@ export function registerOpenForUIpc(): void {
           tags: u.manifest.tags,
           dispatch: u.manifest.dispatch
         },
-        status: (reg?.status ?? u.status) as OpenForUExtensionRow['status'],
+        status: extensionStatus(u.manifest.id, reg?.status ?? u.status) as OpenForUExtensionRow['status'],
         runnable: ext.skills.isRunnable(u.manifest.id),
         dirPath: u.dirPath,
         lastError: u.lastError ?? reg?.lastError
@@ -610,7 +612,7 @@ export function registerOpenForUIpc(): void {
           tags: u.manifest.tags,
           dispatch: u.manifest.dispatch
         },
-        status: (reg?.status ?? u.status) as OpenForUExtensionRow['status'],
+        status: extensionStatus(u.manifest.id, reg?.status ?? u.status) as OpenForUExtensionRow['status'],
         runnable: reg
           ? ext.plugins.isRunnable(u.manifest.id)
           : Boolean(u.meta?.injectTemplate?.trim() || u.dirPath),
@@ -654,6 +656,10 @@ export function registerOpenForUIpc(): void {
           await ext.openforu.scanUskills()
         }
         const result = await ext.openforu.removeUskil(payload.id)
+        if (result.ok) {
+          const invalidated = await disableCapabilityForExtension(payload.id)
+          if (!invalidated.ok) return { ok: false, error: '已删除，但能力失效失败：' + invalidated.error }
+        }
         if (result.ok) broadcastToRenderers('openforu:notify', { text: `已删除 Skill ${payload.id}` })
         return result
       }

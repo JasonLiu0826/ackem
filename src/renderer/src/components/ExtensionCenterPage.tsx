@@ -7,7 +7,6 @@ import { useUiStore } from '../store/uiStore'
 import { useAppStore } from '../store/appStore'
 import { isOpenForUConfigured, OPENFORU_NOT_CONFIGURED_MSG } from '../../../shared/openforuConfig'
 import type { OpenForUExtensionRow, OpenForUWorkspace } from '../ackem'
-import { isUserExtensionId, guessUserExtensionDirPath } from '../../../shared/openforuExtensions'
 import { PermissionRequestModal } from './PermissionRequestModal'
 import {
   inferCapabilityTier,
@@ -16,43 +15,7 @@ import {
 } from '../../../shared/openforuPermissions'
 import { ExperimentalFeatureBadge, ExperimentalFeatureNotice } from './settings/settingsUi'
 
-type Tab = 'plugins' | 'skills' | 'user-plugins' | 'user-skills' | 'workspace'
-
-type DispatchConfig = {
-  mode: string
-  summary: string
-  habits?: string[]
-  keywords?: string[]
-}
-
-type ExtRow = {
-  manifest: {
-    id: string
-    name: string
-    description: string
-    version: string
-    tags?: string[]
-    implementationStatus?: ExtensionItem['implementationStatus']
-    dispatch?: DispatchConfig
-  }
-  status: ExtensionItem['status']
-  runnable: boolean
-}
-
-function mapRow(row: ExtRow, builtinDefault: boolean): ExtensionItem {
-  return {
-    id: row.manifest.id,
-    name: row.manifest.name,
-    description: row.manifest.description,
-    version: row.manifest.version,
-    status: row.status,
-    implementationStatus: row.manifest.implementationStatus,
-    runnable: row.runnable,
-    builtin: row.manifest.tags?.includes('builtin') ?? builtinDefault,
-    tags: row.manifest.tags,
-    dispatch: row.manifest.dispatch
-  }
-}
+type Tab = 'user-plugins' | 'user-skills' | 'workspace'
 
 function mapOpenForURow(row: OpenForUExtensionRow): ExtensionItem {
   return {
@@ -72,51 +35,6 @@ function mapOpenForURow(row: OpenForUExtensionRow): ExtensionItem {
     pendingPermissions: row.pendingPermissions,
     lastError: row.lastError,
     hasSurface: row.hasSurface
-  }
-}
-
-function mapRegistryRowAsUser(row: ExtRow, kind: 'uskill' | 'uplugin'): ExtensionItem {
-  return {
-    id: row.manifest.id,
-    name: row.manifest.name,
-    description:
-      row.manifest.description?.trim() ||
-      row.manifest.dispatch?.summary?.trim() ||
-      'OpenForU 用户自创扩展',
-    version: row.manifest.version,
-    status: row.status,
-    runnable: row.runnable,
-    origin: kind,
-    tags: row.manifest.tags,
-    dispatch: row.manifest.dispatch,
-    dirPath: guessUserExtensionDirPath(row.manifest.id, kind)
-  }
-}
-
-async function loadUserExtensions(sk: ExtRow[], pl: ExtRow[]): Promise<{
-  userSkills: ExtensionItem[]
-  userPlugins: ExtensionItem[]
-}> {
-  try {
-    const ofuExt = await window.ackem.openforu.listExtensions()
-    const fromOpenForU = {
-      userSkills: sortExtensions(ofuExt.uskills.map(mapOpenForURow)),
-      userPlugins: sortExtensions(ofuExt.uplugins.map(mapOpenForURow))
-    }
-    if (fromOpenForU.userSkills.length > 0 || fromOpenForU.userPlugins.length > 0) {
-      return fromOpenForU
-    }
-  } catch {
-    // IPC 未就绪或主进程尚未注册 handler 时走 registry 回退
-  }
-
-  return {
-    userSkills: sortExtensions(
-      sk.filter((s) => isUserExtensionId(s.manifest.id)).map((s) => mapRegistryRowAsUser(s, 'uskill'))
-    ),
-    userPlugins: sortExtensions(
-      pl.filter((p) => isUserExtensionId(p.manifest.id)).map((p) => mapRegistryRowAsUser(p, 'uplugin'))
-    )
   }
 }
 
@@ -229,17 +147,13 @@ function UserExtensionEmpty({
   )
 }
 
-export function ExtensionCenterPage(): JSX.Element {
-  const [tab, setTab] = useState<Tab>('plugins')
-  const [plugins, setPlugins] = useState<ExtensionItem[]>([])
-  const [skills, setSkills] = useState<ExtensionItem[]>([])
+export function UserExtensionSources(): JSX.Element {
+  const [tab, setTab] = useState<Tab>('user-plugins')
   const [userSkills, setUserSkills] = useState<ExtensionItem[]>([])
   const [userPlugins, setUserPlugins] = useState<ExtensionItem[]>([])
   const [workspaces, setWorkspaces] = useState<OpenForUWorkspace[]>([])
   const [workspaceMax, setWorkspaceMax] = useState(6)
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(null)
-  const [selectedPluginId, setSelectedPluginId] = useState<string | null>(null)
-  const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null)
   const [selectedUserPluginId, setSelectedUserPluginId] = useState<string | null>(null)
   const [selectedUserSkillId, setSelectedUserSkillId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -296,22 +210,9 @@ export function ExtensionCenterPage(): JSX.Element {
     setLoading(true)
     setToggleError(null)
     try {
-      const pl = (await window.ackem.ext.plugins.list()) as ExtRow[]
-      setPlugins(
-        sortExtensions(
-          pl.filter((p) => !isUserExtensionId(p.manifest.id)).map((p) => mapRow(p, false))
-        )
-      )
-      const sk = (await window.ackem.ext.skills.list()) as ExtRow[]
-      setSkills(
-        sortExtensions(
-          sk.filter((s) => !isUserExtensionId(s.manifest.id)).map((s) => mapRow(s, true))
-        )
-      )
-
-      const userExt = await loadUserExtensions(sk, pl)
-      setUserSkills(userExt.userSkills)
-      setUserPlugins(userExt.userPlugins)
+      const ext = await window.ackem.openforu.listExtensions()
+      setUserSkills(sortExtensions(ext.uskills.map(mapOpenForURow)))
+      setUserPlugins(sortExtensions(ext.uplugins.map(mapOpenForURow)))
 
       if (openforuReady && window.ackem.openforu.workspaces?.list) {
         const ws = await window.ackem.openforu.workspaces.list()
@@ -324,6 +225,8 @@ export function ExtensionCenterPage(): JSX.Element {
         setWorkspaces([])
         setActiveWorkspaceId(null)
       }
+    } catch {
+      setToggleError('无法加载自创扩展或工作区')
     } finally {
       setLoading(false)
     }
@@ -334,40 +237,17 @@ export function ExtensionCenterPage(): JSX.Element {
   }, [load])
 
   useEffect(() => {
-    if (tab === 'user-skills' || tab === 'user-plugins') {
-      void load()
-    }
-  }, [tab, load])
-
-  useEffect(() => {
     const unsubscribe = window.ackem.openforu.onNotify(() => {
       void load()
     })
-    return unsubscribe
+    const off = window.ackem.capabilities.onChanged(() => void load())
+    return () => { unsubscribe(); off() }
   }, [load])
 
-  const togglePlugin = async (id: string, active: boolean) => {
-    setToggleError(null)
-    const res = (await (active
-      ? window.ackem.ext.plugins.activate(id)
-      : window.ackem.ext.plugins.deactivate(id))) as { ok: boolean; error?: string }
-    if (!res.ok) {
-      setToggleError(res.error ?? '操作失败')
-      return
-    }
-    await load()
-  }
-
-  const toggleSkill = async (id: string, active: boolean) => {
-    setToggleError(null)
-    const res = (await (active
-      ? window.ackem.ext.skills.activate(id)
-      : window.ackem.ext.skills.deactivate(id))) as { ok: boolean; error?: string }
-    if (!res.ok) {
-      setToggleError((res as { error?: string }).error ?? '操作失败')
-      return
-    }
-    await load()
+  const toggle = async (id: string, active: boolean) => {
+    const result = await window.ackem.capabilities.setStatus(id, active ? 'active' : 'disabled')
+    if (!result.ok) setToggleError(result.error ?? '操作失败')
+    else await load()
   }
 
   const removeUserExtension = async (item: ExtensionItem) => {
@@ -386,56 +266,19 @@ export function ExtensionCenterPage(): JSX.Element {
     await load()
   }
 
-  const selection = useMemo(() => {
-    switch (tab) {
-      case 'plugins':
-        return { selectedId: selectedPluginId, setSelectedId: setSelectedPluginId, toggle: togglePlugin }
-      case 'skills':
-        return { selectedId: selectedSkillId, setSelectedId: setSelectedSkillId, toggle: toggleSkill }
-      case 'user-plugins':
-        return {
-          selectedId: selectedUserPluginId,
-          setSelectedId: setSelectedUserPluginId,
-          toggle: togglePlugin
-        }
-      case 'user-skills':
-        return { selectedId: selectedUserSkillId, setSelectedId: setSelectedUserSkillId, toggle: toggleSkill }
-      default:
-        return { selectedId: null, setSelectedId: () => {}, toggle: toggleSkill }
-    }
-  }, [
-    tab,
-    selectedPluginId,
-    selectedSkillId,
-    selectedUserPluginId,
-    selectedUserSkillId
-  ])
+  const selection = tab === 'user-plugins'
+    ? { selectedId: selectedUserPluginId, setSelectedId: setSelectedUserPluginId, toggle }
+    : { selectedId: selectedUserSkillId, setSelectedId: setSelectedUserSkillId, toggle }
 
   const tabCls = (t: Tab) =>
     `shrink-0 px-3 py-2.5 text-xs font-medium border-b-2 whitespace-nowrap ${
       tab === t ? 'border-accent text-accent' : 'border-transparent text-ink-muted hover:text-ink'
     }`
 
-  const listForTab = useMemo((): ExtensionItem[] => {
-    switch (tab) {
-      case 'plugins':
-        return plugins
-      case 'skills':
-        return skills
-      case 'user-plugins':
-        return userPlugins
-      case 'user-skills':
-        return userSkills
-      default:
-        return []
-    }
-  }, [tab, plugins, skills, userPlugins, userSkills])
-
+  const listForTab = tab === 'user-plugins' ? userPlugins : userSkills
   const counts = useMemo(() => tabCounts(listForTab), [listForTab])
 
   const tabs: { id: Tab; label: string; badge?: number; experimental?: boolean }[] = [
-    { id: 'plugins', label: '插件库' },
-    { id: 'skills', label: 'Skill 库' },
     { id: 'user-plugins', label: '自创插件', badge: userPlugins.length || undefined },
     { id: 'user-skills', label: '自创 Skill', badge: userSkills.length || undefined },
     {
@@ -447,11 +290,11 @@ export function ExtensionCenterPage(): JSX.Element {
   ]
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-surface">
+    <div className="flex min-h-0 flex-col bg-surface">
       <header className="glass-panel border-b border-surface-inset/60 px-6 py-4">
-        <h1 className="font-display text-base font-semibold text-ink">扩展中心</h1>
+        <h1 className="font-display text-base font-semibold text-ink">自创扩展</h1>
         <p className="mt-0.5 text-xs text-ink-muted">
-          官方扩展 · OpenForU 自创 · Plan 工作区
+          OpenForU 自创 · Plan 工作区
         </p>
       </header>
       <div className="flex overflow-x-auto border-b border-surface-inset/60 px-2">

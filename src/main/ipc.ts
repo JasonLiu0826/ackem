@@ -88,34 +88,7 @@ export function registerIpc(): void {
         dataRoot: root,
         skills: extCoordinator.skills.listAll(),
         plugins: extCoordinator.plugins.listInstalled(),
-        legacySkillExecutor: async (input) => {
-          const invocation = extCoordinator.skills.createInvocation(
-            input.skillId,
-            input.trigger,
-            input.toolName ?? 'capability',
-            input.args,
-            input.userMessage
-          )
-          if (!invocation) return { ok: false, error: '能力调用创建失败', durationMs: 0 }
-          const result = await extCoordinator.skills.execute(invocation)
-          return {
-            ok: result.ok,
-            output: result.output,
-            data: result.data,
-            error: result.error,
-            durationMs: result.durationMs
-          }
-        },
-        legacyPluginHookExecutor: async (input) => {
-          const hooks = extCoordinator.plugins.get(input.extensionId)?.hooks
-          const snapshot = extCoordinator.getLastSnapshot()
-          if (!hooks?.beforeUserMessage || !snapshot) {
-            return { ok: false, error: '插件 hook 不可用', durationMs: 0 }
-          }
-          const hook = await hooks.beforeUserMessage(input.userMessage, snapshot)
-          const output = (hook.contextInjections ?? []).filter(Boolean).join('\n\n')
-          return { ok: true, output, durationMs: 0 }
-        }
+        bindings: extCoordinator.bindings
       }).catch((error) => {
         log.error('capability registry boot failed', error)
       })

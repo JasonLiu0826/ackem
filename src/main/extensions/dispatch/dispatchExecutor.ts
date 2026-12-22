@@ -35,8 +35,7 @@ export function isDispatchExtensionActive(
   coordinator: ExtensionsCoordinator,
   extensionId: string
 ): boolean {
-  const entry = coordinator.getDispatchCatalog().find((e) => e.id === extensionId)
-  return entry?.status === 'active'
+  return getCapabilityRegistry()?.resolveForExecution(extensionId).kind === 'active'
 }
 
 /** 调度确认后执行扩展（Skill 或 Plugin beforeUserMessage） */
@@ -49,11 +48,7 @@ export async function executeDispatchedExtension(
   args?: Record<string, unknown>,
   turnId?: string
 ): Promise<DispatchExecutionResult> {
-  if (!isDispatchExtensionActive(coordinator, extensionId)) {
-    return { events: [], ok: false, errorCode: 'extension_inactive' }
-  }
 
-  recordDispatchTrigger(sessionId, extensionId)
 
   // P0-A：统一按“任意状态”解析；卡片存在但非 active 必须拒绝，禁止回退旧执行
   const capabilityRegistry = getCapabilityRegistry()
@@ -87,6 +82,7 @@ export async function executeDispatchedExtension(
         try {
           const result = await capabilityInvoker.invoke({
             capabilityId: resolution.view.descriptor.id,
+            snapshot,
             input: args ?? {},
             trigger: { type: 'event', detail: 'dispatch:auto_invoke' },
             turnId: effectiveTurnId,
@@ -96,6 +92,7 @@ export async function executeDispatchedExtension(
           if (!result.ok) {
             return { events: [], ok: false, errorCode: result.errorCode ?? 'capability_failed' }
           }
+          recordDispatchTrigger(sessionId, extensionId)
           notifyExtensionInvoke(extensionId, resolution.view.descriptor.name)
           return {
             events: [],
@@ -119,7 +116,7 @@ export async function executeDispatchedExtension(
             trigger: { type: 'event', detail: 'dispatch:auto_invoke' },
             input: args ?? {},
             executor: async () => {
-              const ran = await coordinator.skills.execute({
+              const ran = await coordinator.executeSkill({
                 invocationId: randomUUID(), skillId: extensionId, trigger: 'keyword',
                 triggerDetail: 'dispatch:auto_invoke', userMessage, snapshot, args
               })
@@ -131,6 +128,7 @@ export async function executeDispatchedExtension(
           const legacyResult = (invoked.data ?? undefined) as
             | { events?: DispatchExecutionResult['events']; injectToContext?: boolean; contextInjection?: string }
             | undefined
+          recordDispatchTrigger(sessionId, extensionId)
           notifyExtensionInvoke(extensionId, resolution.view.descriptor.name)
           return {
             events: legacyResult?.events ?? [],
@@ -156,10 +154,10 @@ export function shouldExecuteImmediately(
   extensionId: string
 ): boolean {
   if (!isDispatchExtensionActive(coordinator, extensionId)) return false
-  const entry = coordinator.getDispatchCatalog().find((e) => e.id === extensionId)
+  const entry = coordinator.bindings.currentCatalog().find((e) => e.id === extensionId)
   if (!entry) return false
   if (entry.dispatch.subtype === 'llm_function_call') return false
   if (coordinator.getSkillHandler(extensionId)) return true
-  const plugin = coordinator.plugins.get(extensionId)
+  const plugin = coordinator.bindings.plugins.get(extensionId)
   return Boolean(plugin?.hooks?.beforeUserMessage && plugin.status === 'active')
 }

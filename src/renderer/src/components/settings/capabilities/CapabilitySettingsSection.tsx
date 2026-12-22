@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { CapabilityDomain, CapabilityView } from '../../../../../shared/capabilities'
 import { useCapabilities } from './useCapabilities'
 
@@ -131,7 +132,13 @@ function CapabilityRow(props: {
   const status = STATUS_LABELS[state.status] ?? state.status
   const canEnable = state.status !== 'active' && state.status !== 'deprecated'
   const canSuspend = state.status === 'active'
-  const canRollback = state.versions.length > 1 && state.activeVersion !== state.versions[0]
+  const rollback = state.versions[state.versions.indexOf(state.activeVersion) + 1]
+  const [permissionError, setPermissionError] = useState('')
+  async function changePermission(permission: CapabilityView['descriptor']['permissions'][number], granted: boolean) {
+    const api = window.ackem.capabilities
+    const result = await (granted ? api.revokePermissions : api.grantPermissions)(descriptor.id, [permission])
+    setPermissionError(result.ok ? '' : result.error ?? '权限操作失败')
+  }
 
   return (
     <li className="capability-row">
@@ -143,6 +150,19 @@ function CapabilityRow(props: {
           <span className="capability-kind">{descriptor.kind}</span>
         </div>
         <p className="capability-desc">{descriptor.description}</p>
+        {descriptor.permissions.length > 0 && (
+          <details>
+            <summary>权限 · {descriptor.permissions.every(p => state.grantedPermissions.includes(p)) ? '已授权' : '缺少授权'}</summary>
+            {descriptor.permissions.map(permission => {
+              const granted = state.grantedPermissions.includes(permission)
+              return <button key={permission} type="button" className="settings-btn"
+                onClick={() => void changePermission(permission, granted)}>
+                {granted ? '撤销' : '授权'} {permission}
+              </button>
+            })}
+            {permissionError && <p role="alert">{permissionError}</p>}
+          </details>
+        )}
         <div className="capability-meta">
           <span>v{state.activeVersion}</span>
           <span>使用 {state.useCount} 次</span>
@@ -156,14 +176,19 @@ function CapabilityRow(props: {
             启用
           </button>
         ) : null}
+        {state.status === 'active' || state.status === 'suspended' ? (
+          <button type="button" className="settings-btn" onClick={() => void props.onStatus(descriptor.id, 'disabled')}>
+            禁用
+          </button>
+        ) : null}
         {canSuspend ? (
           <button type="button" className="settings-btn" onClick={() => void props.onStatus(descriptor.id, 'suspended')}>
             挂起
           </button>
         ) : null}
-        {canRollback ? (
-          <button type="button" className="settings-btn" onClick={() => void props.onRollback(descriptor.id, state.versions[0])}>
-            回滚
+        {rollback ? (
+          <button type="button" className="settings-btn" onClick={() => void props.onRollback(descriptor.id, rollback)}>
+            回滚至 v{rollback}
           </button>
         ) : null}
       </div>

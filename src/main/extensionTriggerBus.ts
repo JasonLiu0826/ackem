@@ -20,7 +20,7 @@ export function consumeExtensionTriggerTurn(): DispatchTriggerStatus | undefined
 
 export function resolveExtensionTriggerFromId(extensionId: string): DispatchTriggerStatus {
   const coordinator = getExtensionsCoordinator()
-  const skill = coordinator?.skills.get(extensionId)
+  const skill = coordinator?.bindings.skills.get(extensionId)
   if (skill) {
     return {
       extensionId,
@@ -28,7 +28,7 @@ export function resolveExtensionTriggerFromId(extensionId: string): DispatchTrig
       kind: 'skill'
     }
   }
-  const plugin = coordinator?.plugins.get(extensionId)
+  const plugin = coordinator?.bindings.plugins.get(extensionId)
   if (plugin) {
     return {
       extensionId,

@@ -1,9 +1,9 @@
 // [desktop-companion/register] — 注册内置桌面陪伴插件
 
-import type { PluginRegistry } from '../../registry'
+import type { PluginInstallations } from '../../installations'
 import { DESKTOP_COMPANION_MANIFEST, DESKTOP_COMPANION_PLUGIN_ID } from './manifest'
 
-export async function registerBuiltinDesktopCompanion(registry: PluginRegistry): Promise<void> {
+export async function registerBuiltinDesktopCompanion(registry: PluginInstallations): Promise<void> {
   const reg = await registry.registerBuiltin(DESKTOP_COMPANION_MANIFEST, {
     onLoad: async () => ({ ok: true }),
     onUnload: async () => ({ ok: true as const })

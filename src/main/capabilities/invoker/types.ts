@@ -27,6 +27,7 @@ export interface CapabilityInvokeRequest {
   trigger: CapabilityInvokeTrigger
   turnId: string
   sessionId: string
+  snapshot?: import('../../extensions/protocols').EngineSnapshot
   signal?: AbortSignal
   /** 聊天工具调用时附带的用户消息，供 prompt/tool 能力理解上下文 */
   userMessage?: string

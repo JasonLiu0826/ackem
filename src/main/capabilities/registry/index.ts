@@ -78,7 +78,8 @@ export class CapabilityRegistry {
 
   constructor(
     private readonly dataRoot: string,
-    private readonly now: () => Date = () => new Date()
+    private readonly now: () => Date = () => new Date(),
+    private readonly project: (descriptor: CapabilityDescriptor) => CapabilityDescriptor = d => d
   ) {
     this.stateStore = new CapabilityStateStore(dataRoot)
   }
@@ -104,6 +105,8 @@ export class CapabilityRegistry {
 
     const groups = new Map<string, LoadedCapabilityVersion[]>()
     for (const loaded of scan.versions) {
+      // Superseded OpenForU cards must never inherit builtin trust or compete with their work alias.
+      if (loaded.source === 'builtin' && loaded.descriptor.runtime?.legacyId?.startsWith('u/')) continue
       const key = `${loaded.source}/${loaded.slug}`
       if (this.entries.has(key)) continue
       const list = groups.get(key) ?? []
@@ -118,6 +121,10 @@ export class CapabilityRegistry {
       this.registerLegacyEntry(legacy)
     }
 
+    for (const entry of this.entries.values()) {
+      entry.descriptor = this.project(entry.descriptor)
+      entry.view = toCapabilityView(entry.descriptor, entry.state)
+    }
     this.applyIdleSuspension()
     this.emit()
   }
@@ -155,6 +162,27 @@ export class CapabilityRegistry {
       }
     }
     return suspended
+  }
+
+  /** Attach one newly deployed source without rebuilding other entries or invalidating pending turns. */
+  attachSource(descriptor: CapabilityDescriptor): CapabilityView | null {
+    const { source, slug, id } = descriptor
+    const alias = descriptor.runtime?.legacyId
+    if (!alias?.startsWith('u/') || source !== 'work') return null
+    const existing = this.entries.get(source + '/' + slug)
+    if (existing) {
+      return existing.descriptor.id === id && existing.descriptor.runtime?.legacyId === alias ? existing.view : null
+    }
+    if (this.lookup(alias).kind !== 'missing') return null
+    const versions = scanCapabilityDirectory(this.dataRoot).versions.filter(v => v.source === source && v.slug === slug)
+    if (!versions.length || versions.some(v => v.descriptor.runtime?.legacyId !== alias)) return null
+    this.registerDiskEntry(versions)
+    const entry = this.entries.get(source + '/' + slug)
+    if (!entry || entry.descriptor.id !== id) return null
+    entry.descriptor = this.project(entry.descriptor)
+    entry.view = toCapabilityView(entry.descriptor, entry.state)
+    this.emit()
+    return entry.view
   }
 
   list(): CapabilityView[] {
@@ -360,7 +388,7 @@ export class CapabilityRegistry {
     if (!target) return { error: `版本 ${version} 不存在` }
     return this.mutateAndPersist(entry, () => {
       entry.state.activeVersion = version
-      entry.descriptor = target.descriptor
+      entry.descriptor = this.project(target.descriptor)
     })
   }
 

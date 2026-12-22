@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { BrowserWindow } from 'electron'
 import type { CompanionSkinBinding, CompanionSkinManifest } from '../../../shared/companionSkin'
 import { loadSettings, saveSettings } from '../../settings'
-import type { PluginRegistry } from './registry'
+import type { PluginInstallations } from './installations'
 import type { PluginInstance } from './types'
 
 const BUILTIN_CANVAS: CompanionSkinBinding = {
@@ -18,7 +18,7 @@ const BUILTIN_CANVAS: CompanionSkinBinding = {
 
 function bindingFromInstance(
   instance: PluginInstance,
-  registry: PluginRegistry
+  registry: PluginInstallations
 ): CompanionSkinBinding | null {
   const skin = instance.manifest.companionSkin as CompanionSkinManifest | undefined
   if (!skin?.renderer || !skin.entry) return null
@@ -51,7 +51,7 @@ function bindingFromInstance(
 }
 
 /** 当前应渲染的伴侣形象（无有效皮肤插件时回退内置 Canvas） */
-export function resolveActiveCompanionSkin(registry: PluginRegistry): CompanionSkinBinding {
+export function resolveActiveCompanionSkin(registry: PluginInstallations): CompanionSkinBinding {
   const settings = loadSettings()
   const activeId = settings.activeCompanionSkinPluginId
   if (!activeId) return BUILTIN_CANVAS
@@ -64,7 +64,7 @@ export function resolveActiveCompanionSkin(registry: PluginRegistry): CompanionS
 }
 
 /** 列出可被选为伴侣形象的 skin 插件（已安装且声明了 companionSkin） */
-export function listCompanionSkinCandidates(registry: PluginRegistry): CompanionSkinBinding[] {
+export function listCompanionSkinCandidates(registry: PluginInstallations): CompanionSkinBinding[] {
   const out: CompanionSkinBinding[] = [BUILTIN_CANVAS]
   for (const instance of registry.listInstalled()) {
     if (instance.manifest.pluginType !== 'skin') continue
@@ -80,7 +80,7 @@ export function notifyCompanionSkinChanged(): void {
   }
 }
 
-export function syncCompanionSkinOnPluginActivate(pluginId: string, registry: PluginRegistry): void {
+export function syncCompanionSkinOnPluginActivate(pluginId: string, registry: PluginInstallations): void {
   const instance = registry.get(pluginId)
   if (!instance?.manifest.companionSkin) return
   saveSettings({ activeCompanionSkinPluginId: pluginId })

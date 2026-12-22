@@ -29,7 +29,7 @@ function copyRuntimeFiles(source, destination) {
   }
 }
 
-async function stageRuntimes(electronPath) {
+async function stageRuntimes(electronPath, needsElectron) {
   const electronVersion = require('electron/package.json').version
   const viteRequire = createRequire(require.resolve('vite/package.json'))
   const esbuildRequire = createRequire(viteRequire.resolve('esbuild/package.json'))
@@ -57,18 +57,22 @@ async function stageRuntimes(electronPath) {
     }
   }
 
+  // A production build only compiles files. Electron --version still initializes
+  // Chromium on Windows and can fail in a non-interactive build session.
+  env.ESBUILD_BINARY_PATH ||= stagedEsbuild
+  if (!needsElectron) return
   if (!electronStarts(stagedElectron)) {
     throw new Error(`Electron failed to start from the workspace and from ${target}`)
   }
   env.ELECTRON_EXEC_PATH ||= stagedElectron
-  env.ESBUILD_BINARY_PATH ||= stagedEsbuild
   console.log('[Ackem/dev] Using cached Electron and esbuild runtimes outside the workspace.')
 }
 
 async function main() {
   if (process.platform === 'win32' && !env.ELECTRON_EXEC_PATH) {
     const electronPath = require('electron')
-    if (!electronStarts(electronPath)) await stageRuntimes(electronPath)
+    const needsElectron = process.argv[2] !== 'build'
+    if (!needsElectron || !electronStarts(electronPath)) await stageRuntimes(electronPath, needsElectron)
   }
 
   const child = spawn(process.execPath, [...process.execArgv, cli, ...process.argv.slice(2)], {

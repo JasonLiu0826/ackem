@@ -1,8 +1,8 @@
-import type { PluginRegistry } from '../../../registry'
+import type { PluginInstallations } from '../../../installations'
 import { ensurePluginActive } from '../../ensurePluginActive'
 import { LIVE2D_DESKTOP_MANIFEST, LIVE2D_DESKTOP_PLUGIN_ID } from './manifest'
 
-export async function registerBuiltinLive2dDesktop(registry: PluginRegistry): Promise<void> {
+export async function registerBuiltinLive2dDesktop(registry: PluginInstallations): Promise<void> {
   const reg = await registry.registerBuiltin(LIVE2D_DESKTOP_MANIFEST, {
     onLoad: async () => ({ ok: true }),
     onUnload: async () => ({ ok: true as const })

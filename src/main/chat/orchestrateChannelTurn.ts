@@ -141,7 +141,7 @@ export async function orchestrateChannelTurn(args: {
   const suppressedToolNames: string[] = []
   const suppressDispatchedTool = (extensionId: string | undefined): void => {
     if (!extensionId || !extCoordinator) return
-    const toolName = extCoordinator.skills.get(extensionId)?.manifest.functionDef?.name
+    const toolName = getCapabilityRegistry()?.get(extensionId)?.descriptor.invocation.toolName
     if (toolName && !suppressedToolNames.includes(toolName)) suppressedToolNames.push(toolName)
   }
   const trace = createRouteTrace()
@@ -290,7 +290,7 @@ export async function orchestrateChannelTurn(args: {
     dispatchMs = Date.now() - tDispatch
     preFromParallel = prePartial
     if (!turnConfirm.accepted && pendingBefore?.plan.extensionId) {
-      rejectDispatchExtension(sessionId, pendingBefore.plan.extensionId, { dataRoot: root })
+      rejectDispatchExtension(capabilitySessionId, pendingBefore.plan.extensionId, { dataRoot: root })
     }
     if (confirmed.ok) {
       // 旧版确认卡遗留输入仍生效: 用户在卡里填过的目录/插件选择优先。

@@ -10,7 +10,6 @@ import { EmotionPanel } from './components/EmotionPanel'
 import { TracePanel } from './components/TracePanel'
 import { DiaryPage } from './components/DiaryPage'
 import { GameModePage } from './components/GameModePage'
-import { ExtensionCenterPage } from './components/ExtensionCenterPage'
 import { WorkbenchPage } from './components/workbench/WorkbenchPage'
 import { TheaterView } from './components/TheaterView'
 import { CommandPalette } from './components/CommandPalette'
@@ -278,7 +277,6 @@ export default function App(): JSX.Element {
           {tab === 'memory' && <MemoryRouter />}
           {tab === 'diary' && <DiaryPage />}
           {tab === 'gamemode' && <GameModePage />}
-          {tab === 'extensions' && <ExtensionCenterPage />}
           {tab === 'trace' && <TracePanel />}
           {tab === 'import' && <ImportPage />}
           {tab === 'settings' && <SettingsPage />}

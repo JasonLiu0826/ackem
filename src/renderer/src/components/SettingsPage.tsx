@@ -1,3 +1,4 @@
+import { UserExtensionSources } from './ExtensionCenterPage'
 import { WebSearchSettings } from './settings/WebSearchSettings'
 import { OutputTokenSettings } from './settings/OutputTokenSettings'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -12,6 +13,7 @@ import { QzoneSection } from './QzoneSection'
 import { VoiceSettings } from './VoiceSettings'
 import { WorkExecutionSettings } from './WorkExecutionSettings'
 import { ModelRegistrySection } from './settings/model-registry'
+import { McpSettings } from './settings/capabilities/McpSettings'
 import { CapabilitySettingsSection } from './settings/capabilities/CapabilitySettingsSection'
 
 import { useAppStore } from '../store/appStore'
@@ -527,7 +529,9 @@ export function SettingsPage(): JSX.Element {
             title="能力"
             description="统一查看与管理已登记能力；创建与升级由 AckemCode 工作页负责。"
           >
+            <McpSettings />
             <CapabilitySettingsSection />
+            <UserExtensionSources />
           </SettingsGroup>
         )}
 
@@ -1130,7 +1134,7 @@ export function SettingsPage(): JSX.Element {
                 title={t("settings.extensionCenter")}
                 hint={t("settings.extensionCenterHint")}
                 actionLabel={t("settings.open")}
-                onAction={() => setTab('extensions')}
+                onAction={() => setActive('settings-capabilities')}
               />
               <SettingsActionItem
                 title={t("settings.memoryBank")}

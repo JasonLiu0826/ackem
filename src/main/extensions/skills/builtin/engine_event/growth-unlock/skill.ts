@@ -1,3 +1,4 @@
+import { executeScheduledLegacySkill, isCapabilityExecutionAllowed } from '../../../../../capabilities/runtime'
 import { loadSettings } from '../../../../../settings'
 import { resolveDataRoot } from '../../../../../paths'
 import type { EngineSnapshot } from '../../../../protocols'
@@ -26,31 +27,28 @@ export async function maybeTriggerGrowthUnlockAfterTurn(input: {
   const coordinator = getExtensionsCoordinator()
   if (!coordinator) return null
 
-  const inst = coordinator.skills.get(GROWTH_UNLOCK_MANIFEST.id)
-  if (!inst || inst.status !== 'active') return null
+  if (!isCapabilityExecutionAllowed(GROWTH_UNLOCK_MANIFEST.id)) return null
 
   const dataRoot = resolveDataRootForSkill()
   const milestone = findNewTrustMilestone(input.prevTrust, input.nextTrust, dataRoot)
   if (milestone == null) return null
 
-  recordTrustMilestone(dataRoot, milestone)
-  const output = milestoneMessage(milestone)
-
-  await coordinator.executeSkill({
+  const result = await executeScheduledLegacySkill(coordinator, {
     invocationId: `growth-${Date.now()}`,
     skillId: GROWTH_UNLOCK_MANIFEST.id,
     trigger: 'engine_event',
     triggerDetail: `trust:${milestone}`,
     snapshot: input.snapshot,
     args: { milestone, prevTrust: input.prevTrust, nextTrust: input.nextTrust }
-  })
+  }, dataRoot)
 
-  return output
+  return result.ok ? result.output ?? null : null
 }
 
 async function execute(invocation: SkillInvocation): Promise<SkillResult> {
   const start = Date.now()
   const milestone = Number(invocation.args?.milestone ?? 0)
+  if (milestone > 0) recordTrustMilestone(resolveDataRootForSkill(), milestone)
   const output = milestone > 0 ? milestoneMessage(milestone) : ''
 
   return {

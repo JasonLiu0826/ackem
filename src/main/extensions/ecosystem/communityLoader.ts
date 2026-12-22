@@ -4,9 +4,9 @@ import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ExtensionOpResult } from '../protocols'
 import { validateDispatchConfig } from '../dispatch/validateDispatchConfig'
-import type { SkillRegistry } from '../skills/registry'
+import type { SkillInstallations } from '../skills/installations'
 import type { SkillHandler, SkillInvocation, SkillManifest, SkillResult } from '../skills/types'
-import type { PluginRegistry } from '../plugins/registry'
+import type { PluginInstallations } from '../plugins/installations'
 import type { PluginManifest, PluginPermission } from '../plugins/types'
 import {
   buildUskillContextInjection,
@@ -120,8 +120,8 @@ export class CommunityExtensionLoader {
 
   constructor(
     private readonly dataRoot: string,
-    private readonly skillRegistry: SkillRegistry,
-    private readonly pluginRegistry: PluginRegistry,
+    private readonly skillInstallations: SkillInstallations,
+    private readonly pluginInstallations: PluginInstallations,
     sandboxDeps: SandboxHostDeps = {}
   ) {
     mkdirSync(join(dataRoot, COMMUNITY_EXTENSIONS_REL), { recursive: true })
@@ -230,7 +230,7 @@ export class CommunityExtensionLoader {
       }
 
       const handler = this.createCommunitySkillHandler(instance)
-      const reg = await this.skillRegistry.register(handler)
+      const reg = await this.skillInstallations.register(handler)
       if (!reg.ok) {
         instance.status = 'error'
         instance.lastError = reg.error
@@ -320,7 +320,7 @@ export class CommunityExtensionLoader {
             ? createUpluginLifecycleHooks(manifest, meta)
             : {}
 
-      const reg = await this.pluginRegistry.registerBuiltin(manifest, hooks, granted)
+      const reg = await this.pluginInstallations.registerBuiltin(manifest, hooks, granted)
       if (!reg.ok) {
         instance.status = 'error'
         instance.lastError = reg.error
@@ -405,7 +405,7 @@ export class CommunityExtensionLoader {
 
   private async syncSkillActivation(instance: CommunitySkillInstance): Promise<void> {
     const { manifest } = instance
-    const reg = this.skillRegistry.get(manifest.id)
+    const reg = this.skillInstallations.get(manifest.id)
     if (reg?.status === 'active') {
       instance.status = 'active'
       return
@@ -421,13 +421,13 @@ export class CommunityExtensionLoader {
     }
     if (reg?.status !== 'installed' || !manifest.dispatch) return
     if (validateDispatchConfig(manifest.dispatch).length > 0) return
-    const act = await this.skillRegistry.activate(manifest.id)
+    const act = await this.skillInstallations.activate(manifest.id)
     if (act.ok) instance.status = 'active'
   }
 
   private async syncPluginActivation(instance: CommunityPluginInstance): Promise<void> {
     const { manifest } = instance
-    const reg = this.pluginRegistry.get(manifest.id)
+    const reg = this.pluginInstallations.get(manifest.id)
     if (reg?.status === 'active') {
       instance.status = 'active'
       return
@@ -443,7 +443,7 @@ export class CommunityExtensionLoader {
     }
     if (reg?.status !== 'installed' || !manifest.dispatch) return
     if (validateDispatchConfig(manifest.dispatch).length > 0) return
-    const act = await this.pluginRegistry.activate(manifest.id)
+    const act = await this.pluginInstallations.activate(manifest.id)
     if (act.ok) instance.status = 'active'
   }
 }

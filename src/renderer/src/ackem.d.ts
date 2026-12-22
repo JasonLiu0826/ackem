@@ -395,6 +395,7 @@ export type AckemApi = {
     ) => Promise<import('../../shared/models').IpcResult<import('../../shared/models').ModelTestResult>>
   }
   capabilities: {
+    mcp: (name?: string) => Promise<import('../../shared/mcpDesktop').McpDesktopResult>
     list: () => Promise<import('../../shared/capabilities').CapabilityView[]>
     get: (id: string) => Promise<import('../../shared/capabilities').CapabilityView | null>
     errors: () => Promise<Array<{ path: string; issues: string[] }>>
@@ -841,16 +842,6 @@ export type AckemApi = {
         logStatus: () => Promise<{ active: boolean }>
       }
       onEvent: (gameId: string, fn: (payload: { gameId: string; event: unknown; reaction: unknown }) => void) => void
-    }
-    plugins: {
-      list: (type?: string) => Promise<unknown[]>
-      activate: (id: string) => Promise<{ ok: boolean; error?: string }>
-      deactivate: (id: string) => Promise<{ ok: boolean; error?: string }>
-    }
-    skills: {
-      list: () => Promise<unknown[]>
-      activate: (id: string) => Promise<{ ok: boolean }>
-      deactivate: (id: string) => Promise<{ ok: boolean }>
     }
   }
   openforu: {

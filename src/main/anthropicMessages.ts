@@ -316,7 +316,7 @@ export async function streamAnthropicMessages(
     try {
       const companion = await runPlanDocumentViaSkill(
         webContents,
-        settings,
+        typeof body.sessionId === 'string' ? body.sessionId : 'default',
         ctxMsgsEarly,
         {
           topic: planDocumentTopic,

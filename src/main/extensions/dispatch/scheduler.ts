@@ -22,7 +22,7 @@ import { isAttentionBudgetExceeded, loadAttentionBudget } from '../policy/attent
 import { decideToolAction } from '../policy/toolDecider'
 import type { UserHabit } from '../policy/types'
 import { isReminderEnabled } from '../../capabilities/builtin/schedule/reminders'
-import { isCapabilityExecutionAllowed, executeScheduledLegacySkill } from '../../capabilities/runtime'
+import { getCapabilityRegistry, isCapabilityExecutionAllowed, executeScheduledLegacySkill } from '../../capabilities/runtime'
 
 const log = createLogger('dispatch-scheduler')
 
@@ -51,7 +51,7 @@ function resolveRuntimeForTick(
   snapshot: EngineSnapshot
 ): RuntimeContext | null {
   const cached = coordinator.getRuntimeContext()
-  if (cached) return cached
+  if (cached?.sessionId === snapshot.sessionId) return cached
   try {
     return buildRuntimeContext({
       dataRoot: coordinator.getDataRoot(),
@@ -66,6 +66,8 @@ function resolveRuntimeForTick(
 
 /** ED-07 + JP-A + proactiveGate：autonomous tick */
 export async function tickAutonomousDispatch(opts: DispatchSchedulerOptions): Promise<void> {
+  const registry = getCapabilityRegistry()
+  if (!registry) return
   const snapshot = opts.getSnapshot()
   if (!snapshot) return
 
@@ -112,11 +114,9 @@ export async function tickAutonomousDispatch(opts: DispatchSchedulerOptions): Pr
     })
   }
 
-  const catalog = opts.coordinator
-    .getDispatchCatalog(GLOBAL_SESSION)
-    .filter((e) => e.dispatch.mode === 'autonomous' && e.status === 'active')
-    .filter((e) => isReminderEnabled(dataRoot, e.id))
-    .filter((e) => isCapabilityExecutionAllowed(e.id))
+  const bindings = opts.coordinator.bindings
+  const catalog = bindings.scheduled(registry)
+    .filter(e => isReminderEnabled(dataRoot, e.id) && isCapabilityExecutionAllowed(e.id))
 
   for (const entry of catalog) {
     if (gateResult.proactiveLevel === 'silent' && !isMaintenanceAutonomous(entry.id)) {
@@ -194,7 +194,7 @@ export async function tickAutonomousDispatch(opts: DispatchSchedulerOptions): Pr
       continue
     }
 
-    const handler = opts.coordinator.getSkillHandler(entry.id)
+    const handler = bindings.skills.get(entry.id)
     if (!handler?.shouldActivate) continue
 
     try {
@@ -211,6 +211,7 @@ export async function tickAutonomousDispatch(opts: DispatchSchedulerOptions): Pr
             snapshot
           }
 
+      if (invocation.skillId !== entry.id) continue
       const result = await executeScheduledLegacySkill(opts.coordinator, invocation, dataRoot)
       if (result.ok) {
         recordDispatchTrigger(GLOBAL_SESSION, entry.id)
@@ -231,25 +232,7 @@ export async function tickAutonomousDispatch(opts: DispatchSchedulerOptions): Pr
     }
   }
 
-  const proactive = await opts.coordinator.skills.getProactiveSkills()
-  for (const handler of proactive) {
-    if (catalog.some((c) => c.id === handler.manifest.id)) continue
-    // P0-A：第二轮不能绕过提醒开关与能力状态（此前只用已过滤 catalog 排除）
-    if (!isReminderEnabled(dataRoot, handler.manifest.id)) continue
-    if (!isCapabilityExecutionAllowed(handler.manifest.id)) continue
-    if (!handler.getProactiveInvocation) continue
-    try {
-      const invocation = await handler.getProactiveInvocation(snapshot)
-      const result = await executeScheduledLegacySkill(opts.coordinator, invocation, dataRoot)
-      if (result.ok && result.output) {
-        recordDispatchTrigger(GLOBAL_SESSION, handler.manifest.id)
-        recordProactiveMessage(dataRoot, now)
-        opts.onProactiveMessage?.({ extensionId: handler.manifest.id, message: result.output, eventId: invocation.invocationId })
-      }
-    } catch {
-      /* ignore legacy proactive skills */
-    }
-  }
+
 }
 
 export function startDispatchScheduler(opts: DispatchSchedulerOptions): void {

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { AppSettings } from '../../../settings'
 import type { PlanSession } from '../../../../shared/planSession'
 import { resolvePlanArtifactKind } from '../../../../shared/planArtifact'
-import type { OpenForULoader } from '../loader'
+import type { OpenForUSource } from '../loader'
 import { getExtensionsCoordinator } from '../../runtime'
 import { AgentEventBus } from './eventBus'
 import type { DeploySessionStore } from './deployAgent'
@@ -198,7 +198,7 @@ export class OpenForUAgentRunner {
 
   /** 应用启动后恢复中断的交付任务（fire-and-forget） */
   resumeIncompleteRuns(input: {
-    loader: OpenForULoader
+    loader: OpenForUSource
     settings: AppSettings
   }): void {
     const incomplete = listIncompleteAgentRuns(this.deps.dataRoot)
@@ -225,7 +225,7 @@ export class OpenForUAgentRunner {
 
   private scheduleDeliveryRun(
     run: AgentRunMeta,
-    loader: OpenForULoader,
+    loader: OpenForUSource,
     settings: AppSettings
   ): Promise<DeployPipelineOutput> {
     const existing = this.deliveryPromises.get(run.sessionId)
@@ -242,7 +242,7 @@ export class OpenForUAgentRunner {
 
   private async continueDeliveryRun(
     run: AgentRunMeta,
-    loader: OpenForULoader,
+    loader: OpenForUSource,
     settings: AppSettings
   ): Promise<DeployPipelineOutput> {
     const signal = this.abortControllers.get(run.runId)!.signal
@@ -388,7 +388,7 @@ export class OpenForUAgentRunner {
     run: AgentRunMeta,
     extensionId: string,
     session: PlanSession,
-    loader: OpenForULoader,
+    loader: OpenForUSource,
     bundleKind: 'uskill' | 'uplugin',
     signal: AbortSignal
   ): Promise<{ session: PlanSession; verify: VerifyAgentOutput }> {
@@ -469,7 +469,7 @@ export class OpenForUAgentRunner {
    */
   async generateValidateDeploy(
     input: DeployPipelineInput & {
-      loader: OpenForULoader
+      loader: OpenForUSource
       settings: AppSettings
       strategySetting?: GenerateStrategySetting
     }

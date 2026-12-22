@@ -1,4 +1,4 @@
-import type { PluginRegistry } from '../../../registry'
+import type { PluginInstallations } from '../../../installations'
 import {
   setForegroundPollingEnabled,
   updateForegroundTitle
@@ -6,7 +6,7 @@ import {
 import { FOREGROUND_DETECT_MANIFEST, FOREGROUND_DETECT_PLUGIN_ID } from './manifest'
 import { readForegroundWindowTitle, startForegroundPolling, stopForegroundPolling } from './poll'
 
-export async function registerBuiltinForegroundDetect(registry: PluginRegistry): Promise<void> {
+export async function registerBuiltinForegroundDetect(registry: PluginInstallations): Promise<void> {
   const reg = await registry.registerBuiltin(FOREGROUND_DETECT_MANIFEST, {
     onLoad: async () => {
       setForegroundPollingEnabled(true)

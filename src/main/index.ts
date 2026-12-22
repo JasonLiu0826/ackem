@@ -27,7 +27,6 @@ const log = createLogger('main')
 
 let shutdownPromise: Promise<void> | null = null
 
-process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
 
 registerBundledNativeDllPaths()
 

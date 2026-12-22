@@ -1,8 +1,8 @@
-import type { PluginRegistry } from '../../../registry'
+import type { PluginInstallations } from '../../../installations'
 import { ensurePluginActive } from '../../ensurePluginActive'
 import { THEME_TOGGLE_MANIFEST, THEME_TOGGLE_PLUGIN_ID } from './manifest'
 
-export async function registerBuiltinThemeToggle(registry: PluginRegistry): Promise<void> {
+export async function registerBuiltinThemeToggle(registry: PluginInstallations): Promise<void> {
   const reg = await registry.registerBuiltin(THEME_TOGGLE_MANIFEST, {
     onLoad: async () => ({ ok: true }),
     onUnload: async () => ({ ok: true as const })

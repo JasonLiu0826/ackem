@@ -1,4 +1,6 @@
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { CapabilityStateStore } from './stateStore'
+import { parseCapabilityId } from '../../../shared/capabilities'
+import { existsSync, readFileSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { CapabilityDescriptor, CapabilityView } from '../../../shared/capabilities'
 import { ARCHIVED_PLUGIN_IDS, ARCHIVED_SKILL_IDS } from '../../../shared/archivedExtensions'
@@ -64,6 +66,11 @@ export function materializeLegacyCards(
       result.skipped += 1
       continue
     }
+    const parsed = parseCapabilityId(descriptor.id)
+    if (!parsed || parsed.slug !== descriptor.slug || parsed.version !== descriptor.version || parsed.source !== descriptor.source) {
+      result.skipped += 1
+      continue
+    }
     if (claimed.has(legacyId)) {
       // 已由静态/内置卡认领：卡片定义不物化，但首次迁移要导入旧禁用/撤权状态
       const target = claimedByLegacyId.get(legacyId)
@@ -101,7 +108,21 @@ export function materializeLegacyCards(
         createdCard = true
       }
       if (!existsSync(statePath)) {
-        writeJsonAtomic(statePath, state)
+        // Older OpenForU cards were misclassified as builtin. Preserve restrictions only
+        // when the former card explicitly names this exact operation.
+        const former = join(dataRoot, 'capabilities', 'builtin', descriptor.slug, descriptor.version, 'capability.json')
+        let initial = state
+        if (legacyId.startsWith('u/') && existsSync(former)) {
+          const old = JSON.parse(readFileSync(former, 'utf8'))
+          if (old.runtime?.legacyId === legacyId) {
+            const read = new CapabilityStateStore(dataRoot, 0).readResult('builtin', descriptor.slug)
+            initial = read.kind === 'valid' ? {
+              ...read.state, authorizedBy: 'legacy-migrated', autoAllow: false,
+              grantedPermissions: read.state.grantedPermissions.filter(p => state.grantedPermissions.includes(p))
+            } : { ...state, status: 'disabled', grantedPermissions: [] }
+          }
+        }
+        writeJsonAtomic(statePath, initial)
       }
       result.written += 1
     } catch (error) {

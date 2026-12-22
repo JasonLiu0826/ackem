@@ -109,15 +109,7 @@ export interface PluginInstance {
 // 插件注册表
 // ═══════════════════════════════════════════════════════════════
 
-export interface PluginRegistryEntry {
-  manifest: PluginManifest
-  /** 安装数（若连接了社区仓库） */
-  installs?: number
-  /** 评分 */
-  rating?: number
-  /** 仓库来源 URL */
-  repository?: string
-}
+
 
 // ═══════════════════════════════════════════════════════════════
 // 插件 API — 插件可调用的受限接口

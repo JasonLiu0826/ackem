@@ -1,7 +1,7 @@
 // 内置 Plugin 注册表
 // stub.ts 非运行时 — 见 extensions/STUB_FILES.md（FIX-033）
 
-import type { PluginRegistry } from '../registry'
+import type { PluginInstallations } from '../installations'
 import { registerBuiltinThemeToggle } from './theme/theme-toggle/register'
 import { registerBuiltinTtsVoice } from './tool/tts-voice/register'
 // P-05 screenshot: deprecated 2026-06-06，代码保留作底层能力，不再注册
@@ -9,7 +9,7 @@ import { registerBuiltinTtsVoice } from './tool/tts-voice/register'
 import { registerBuiltinForegroundDetect } from './behavior/foreground-detect/register'
 
 /** 注册所有已实装的内置 Plugin */
-export async function registerBuiltinPlugins(registry: PluginRegistry): Promise<void> {
+export async function registerBuiltinPlugins(registry: PluginInstallations): Promise<void> {
   await registerBuiltinThemeToggle(registry)
   await registerBuiltinTtsVoice(registry)
   // P-05 screenshot: deprecated 2026-06-06
