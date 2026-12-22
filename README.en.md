@@ -30,6 +30,10 @@ AckemCode is its general-purpose agent execution kernel.**
 
 <sub>Source is evolving. Package features and platform validation follow the corresponding release notes.</sub>
 
+[![Try Ackem — Local-first AI desktop companion on Socialistic](https://socialistic.ai/api/embed/ackem-cc0680?lang=en)](https://socialistic.ai/en/skill/ackem-cc0680?utm_source=github&utm_medium=readme&utm_campaign=20261213-recent-fortune-companion-apps&utm_content=badge)
+
+Want to try it before installing or wiring an API key? [Run Ackem directly in your browser](https://socialistic.ai/en/skill/ackem-cc0680?utm_source=github&utm_medium=readme&utm_campaign=20261213-recent-fortune-companion-apps&utm_content=hyperlink).
+
 </div>
 
 ---

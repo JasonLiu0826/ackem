@@ -30,6 +30,10 @@ AckemCode 是通用智能体执行内核。**
 
 <sub>源码持续迭代 · 安装包功能与平台验证范围以对应 Release 说明为准</sub>
 
+[![在 Socialistic 上在线试用 Ackem — 本地优先 AI 桌面伙伴](https://socialistic.ai/api/embed/ackem-cc0680?lang=zh)](https://socialistic.ai/zh/skill/ackem-cc0680?utm_source=github&utm_medium=readme&utm_campaign=20261213-recent-fortune-companion-apps&utm_content=badge)
+
+不想先配环境或填模型密钥，也可以直接[在浏览器里在线试用 Ackem](https://socialistic.ai/zh/skill/ackem-cc0680?utm_source=github&utm_medium=readme&utm_campaign=20261213-recent-fortune-companion-apps&utm_content=hyperlink)。
+
 </div>
 
 ---
