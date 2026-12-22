@@ -306,7 +306,7 @@ async function streamChatCompletionCore(
     try {
       const companion = await runPlanDocumentViaSkill(
         webContents,
-        settings,
+        typeof body.sessionId === 'string' ? body.sessionId : 'default',
         allMsgsEarly,
         {
           topic: planDocumentTopic,

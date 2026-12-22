@@ -1493,8 +1493,11 @@ app.get('/api/mcp/oauth/callback', async (req, res) => {
 /** S11: reconnect one server (tool merge; does not wipe others). */
 app.post('/api/mcp/:name/reconnect', async (req, res) => {
   try {
-    const settings = await loadSettings()
-    await mcpManager.syncFromSettings(settings.mcpServers)
+    // Use the live merged settings snapshot, including plugin-provided servers.
+    if (!mcpManager.status().some(s => s.name === req.params.name && s.state !== 'disabled')) {
+      res.status(404).json({ ok: false })
+      return
+    }
     const status = await mcpManager.reconnectServer(req.params.name)
     res.json({
       ok: Boolean(status),

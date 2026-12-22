@@ -1,11 +1,11 @@
-// [knowledge-presentation/register] — 注册内置插件到 PluginRegistry
+// [knowledge-presentation/register] — 注册内置插件到 PluginInstallations
 
-import type { PluginRegistry } from '../../registry'
+import type { PluginInstallations } from '../../installations'
 import { KNOWLEDGE_PRESENTATION_MANIFEST } from './manifest'
 import { KNOWLEDGE_PRESENTATION_PLUGIN_ID } from './plugin'
 
 export async function registerBuiltinKnowledgePresentation(
-  registry: PluginRegistry
+  registry: PluginInstallations
 ): Promise<void> {
   const reg = await registry.registerBuiltin(KNOWLEDGE_PRESENTATION_MANIFEST, {
     onLoad: async () => ({ ok: true }),

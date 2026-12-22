@@ -212,7 +212,9 @@ export const useAppStore = create<State>((set) => ({
   chatBusy: false,
   agentBusy: false,
   settingsDeepLink: null,
-  setTab: (tab) => set({ tab: tab === 'social' ? 'chat' : tab }),
+  setTab: (tab) => tab === 'extensions'
+    ? set({ tab: 'settings', settingsDeepLink: { section: 'settings-capabilities' } })
+    : set({ tab: tab === 'social' ? 'chat' : tab }),
   openSettingsAt: (section, anchorId) =>
     set({ tab: 'settings', settingsDeepLink: { section, anchorId } }),
   clearSettingsDeepLink: () => set({ settingsDeepLink: null }),

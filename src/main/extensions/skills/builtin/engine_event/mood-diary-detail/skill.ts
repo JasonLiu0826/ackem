@@ -1,3 +1,4 @@
+import { executeScheduledLegacySkill, isCapabilityExecutionAllowed } from '../../../../../capabilities/runtime'
 import { loadSettings } from '../../../../../settings'
 import { resolveDataRoot } from '../../../../../paths'
 import type { EmotionState } from '../../../../../engine/types'
@@ -92,15 +93,14 @@ export async function maybeTriggerMoodDiaryAfterTurn(input: {
   const coordinator = getExtensionsCoordinator()
   if (!coordinator) return
 
-  const inst = coordinator.skills.get(MOOD_DIARY_DETAIL_MANIFEST.id)
-  if (!inst || inst.status !== 'active') return
+  if (!isCapabilityExecutionAllowed(MOOD_DIARY_DETAIL_MANIFEST.id)) return
 
   const affDelta = input.nextEmotion.aff - input.prevEmotion.aff
   const secDelta = input.nextEmotion.sec - input.prevEmotion.sec
   const { isMoodSwing } = await import('./moodDiaryStorage')
   if (!isMoodSwing(affDelta, secDelta)) return
 
-  await coordinator.executeSkill({
+  await executeScheduledLegacySkill(coordinator, {
     invocationId: `mood-${Date.now()}`,
     skillId: MOOD_DIARY_DETAIL_MANIFEST.id,
     trigger: 'engine_event',
@@ -111,5 +111,5 @@ export async function maybeTriggerMoodDiaryAfterTurn(input: {
       nextEmotion: input.nextEmotion,
       turnHint: input.turnHint
     }
-  })
+  }, coordinator.getDataRoot())
 }

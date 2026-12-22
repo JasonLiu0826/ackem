@@ -1,15 +1,11 @@
 // [chatSkillTools] — 将 Skill function calling 接入 OpenAI / Anthropic 聊天工具链
 
-import { createLogger } from './logger'
 import { notifyExtensionInvoke } from './extensions/extensionInvokeToast'
-import { getExtensionsCoordinator } from './extensions/runtime'
-import { CAPABILITY_CAPACITY } from '../shared/capabilities'
 import { getCapabilityInvoker, getCapabilityRegistry } from './capabilities/runtime'
 import { recordLegacyFallback } from './capabilities/legacyFallback'
 import type { SkillFunctionDef } from './extensions/skills/types'
 import type { SkillResult } from './extensions/skills/types'
 
-const log = createLogger('chat-skill')
 
 export function skillDefsToOpenAiTools(defs: SkillFunctionDef[]): unknown[] {
   return defs.map(def => ({
@@ -38,7 +34,7 @@ export function skillDefsToAnthropicTools(defs: SkillFunctionDef[]): Array<{
  * 模型工具清单（唯一来源）：
  * - 只取 active + exposeToModel=true + 主权威 model/provider 且有 toolName 的能力
  * - 总量不超过 CAPABILITY_CAPACITY.maxExposedTools
- * - 注册表未就绪时回退旧 coordinator 列表，保证启动瞬间不改变行为
+ * - 注册表未就绪时不暴露工具
  */
 export function selectSkillToolDefs(
   defs: SkillFunctionDef[],
@@ -51,7 +47,7 @@ export function selectSkillToolDefs(
 
 export function getActiveSkillToolDefs(): SkillFunctionDef[] {
   const registry = getCapabilityRegistry()
-  if (!registry) return getExtensionsCoordinator()?.getAvailableTools() ?? []
+  if (!registry) return []
   return registry
     .list()
     .filter(
@@ -79,7 +75,6 @@ export async function executeSkillToolCallDetailed(
   userMessage?: string,
   context?: { turnId?: string; sessionId?: string; exposedToolNames?: string[] }
 ): Promise<SkillResult | null> {
-  const coordinator = getExtensionsCoordinator()
   const registry = getCapabilityRegistry()
   const invoker = getCapabilityInvoker()
   if (!registry) {
@@ -98,7 +93,7 @@ export async function executeSkillToolCallDetailed(
   }
 
   // P0-A：统一按 toolName 解析任意状态；卡片存在但非 active 必须拒绝，禁止回退旧执行
-  if (coordinator && registry) {
+  if (registry) {
     if (!context?.turnId) {
       return {
         ok: false, output: '', error: '缺少轮次上下文，已拒绝执行',
@@ -169,43 +164,8 @@ export async function executeSkillToolCallDetailed(
     }
   }
 
-  // 过渡回退：能力卡片未登记（not_found）时才走旧路径
-  if (!coordinator) return null
-
-  if (registry) {
-    recordLegacyFallback({ site: 'chat-tool', ref: toolName, reason: 'capability_unmapped' })
-    return {
-      ok: false, output: '', error: '未登记的能力，已拒绝执行',
-      injectToContext: false, events: [], durationMs: 0
-    }
-  }
-  const handler = coordinator.skills.findByFunctionName(toolName)
-  if (!handler) {
-    if (toolName === 'web_search') {
-      log.warn('web_search 未被调用（Skill 未注册或未激活）', { called: false })
-    }
-    return null
-  }
-
-  if (toolName === 'web_search') {
-    const q = typeof args.query === 'string' ? args.query.trim() : ''
-    log.info('web_search 被 LLM 触发', { called: true, query: q || '(空)' })
-  }
-
-  const invocation = coordinator.skills.createInvocation(
-    handler.manifest.id,
-    'llm_function_call',
-    toolName,
-    args,
-    userMessage
-  )
-  if (!invocation) return null
-
-  const result = await coordinator.skills.execute(invocation)
-  if (result.ok) {
-    notifyExtensionInvoke(handler.manifest.id, handler.manifest.name)
-  }
-  return result
+  recordLegacyFallback({ site: 'chat-tool', ref: toolName, reason: 'capability_unmapped' })
+  return { ok: false, output: '', error: '未登记的能力，已拒绝执行', injectToContext: false, events: [], durationMs: 0 }
 }
 
 export async function executeSkillToolCall(

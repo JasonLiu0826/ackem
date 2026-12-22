@@ -1,8 +1,9 @@
+import { capabilityCatalogOverrides } from '../capabilities/routing/catalog'
 import { appendChatFiles } from '../chat/attachments'
 import { loadChatImages, imageParts } from '../chat/images'
 import { attachImagesToLastUser } from '../../shared/chatImages'
 import { getCapabilityInvoker } from '../capabilities/runtime'
-import { capabilityCatalogOverrides } from '../capabilities/routing/catalog'
+import { getCapabilityRegistry } from '../capabilities/runtime'
 import { cancelSearchSetup } from '../ackemcode/webSearch'
 import { peekChannelPlan } from '../channel/lastPlan'
 import { createReplyTransport } from '../chat/replyTransport'
@@ -432,7 +433,8 @@ export function registerChatIpc(): void {
       kg.listAll().filter(triple => triple.sourceFactIds.length && triple.sourceFactIds.every(id => visibleFactIds.has(id))).length,
       readableMemoryEpisodes(epStore,root).length
     )
-    const engineSnap = buildEngineSnapshot(state, settings, memoryMeta)
+    const turnSettings = { ...settings, activeSessionId: capabilitySessionId }
+    const engineSnap = buildEngineSnapshot(state, turnSettings, memoryMeta)
     extCoordinator?.updateSnapshot(engineSnap)
 
     let extensionInjections = extCoordinator?.getContextInjections(args.userText) ?? []
@@ -443,7 +445,7 @@ export function registerChatIpc(): void {
       }
       extensionInjections = [
         ...extensionInjections,
-        buildExtensionCatalogListingBlock(extCoordinator.getDispatchCatalog(sessionId), listingOptions)
+        buildExtensionCatalogListingBlock(extCoordinator.bindings.currentCatalog(capabilitySessionId), listingOptions)
       ]
     }
     let weatherPreInjection: string | null = null
@@ -510,15 +512,9 @@ export function registerChatIpc(): void {
     let catalogFailed = false
     let catalogEntries: ReturnType<typeof toCatalogEntry>[] = []
     try {
-      catalogEntries = (extCoordinator?.getDispatchCatalog(sessionId) ?? [])
-        .filter((e) => e.dispatch.mode === 'dispatched')
-        .map(toCatalogEntry)
-      const overrides = capabilityCatalogOverrides()
-      if (overrides.length > 0) {
-        const byId = new Map(catalogEntries.map((entry) => [entry.id, entry]))
-        for (const entry of overrides) byId.set(entry.id, entry)
-        catalogEntries = [...byId.values()]
-      }
+      const registry = getCapabilityRegistry()
+      if (!registry || !extCoordinator) catalogFailed = true
+      else catalogEntries = capabilityCatalogOverrides(extCoordinator.bindings, registry, capabilitySessionId)
     } catch {
       catalogFailed = true
     }
@@ -686,7 +682,7 @@ export function registerChatIpc(): void {
 
     const dispatchCatalogEntry =
       dispatchResult?.extensionId && extCoordinator
-        ? extCoordinator.getDispatchCatalog(sessionId).find((e) => e.id === dispatchResult.extensionId)
+        ? extCoordinator.bindings.currentCatalog(capabilitySessionId).find((e) => e.id === dispatchResult.extensionId)
         : undefined
     const mergedInjectionsBase = mergeExtensionContextInjections({
       coordinatorInjections: extensionInjections,
@@ -741,7 +737,7 @@ export function registerChatIpc(): void {
     lastIntensityMod = pre.intensityMod ?? 1.0
 
     extCoordinator?.drainAllEvents()
-    const postTurnSnapshot = buildEngineSnapshot(pre.newState, settings, memoryMeta)
+    const postTurnSnapshot = buildEngineSnapshot(pre.newState, turnSettings, memoryMeta)
     extCoordinator?.updateSnapshot(postTurnSnapshot)
     void import('../extensions/skills/builtin/engine_event/mood-diary-detail/skill.js').then(
       ({ maybeTriggerMoodDiaryAfterTurn }) =>

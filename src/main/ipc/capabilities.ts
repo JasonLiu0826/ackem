@@ -1,3 +1,5 @@
+import { manageMcp } from '../ackemcode/mcpDesktop'
+import { changeCapabilityStatus } from '../capabilities/status'
 import { ipcMain } from 'electron'
 import type { CapabilityPermission, CapabilityView } from '../../shared/capabilities'
 import { getMainWindowRef } from '../uiWindow'
@@ -20,6 +22,11 @@ function assertTrustedSender(event: Electron.IpcMainInvokeEvent): string | null 
 }
 
 export function registerCapabilityIpc(): void {
+  ipcMain.handle('capabilities:mcp', (event, name?: unknown) => {
+    if (assertTrustedSender(event)) return { ok: false, error: 'untrusted sender' }
+    return manageMcp(name)
+  })
+
   ipcMain.handle('capabilities:list', (): CapabilityView[] => getCapabilityRegistry()?.list() ?? [])
 
   ipcMain.handle('capabilities:errors', () => getCapabilityRegistry()?.errors() ?? [])
@@ -45,14 +52,8 @@ export function registerCapabilityIpc(): void {
     const id = String(input?.id ?? '')
     if (!id) return { ok: false, error: '缺少能力 id' }
 
-    const result =
-      input.status === 'active'
-        ? await registry.activate(id)
-        : input.status === 'suspended'
-          ? await registry.suspend(id)
-          : await registry.disable(id)
-    if ('error' in result) return { ok: false, error: result.error }
-    return { ok: true, view: result }
+    if (!['active','suspended','disabled'].includes(input.status)) return { ok: false, error: '无效状态' }
+    return changeCapabilityStatus(id, input.status)
   })
 
   ipcMain.handle('capabilities:rollback', async (event, input: { id: string; version: string }) => {

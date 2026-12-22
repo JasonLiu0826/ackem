@@ -216,7 +216,7 @@ export async function runPlanAnswerChain(
   input: PlanAnswerInput,
   onStatus?: (text: string) => void
 ): Promise<string> {
-  return runPlanDocumentViaSkill(webContents, settings, contextMessages, input, onStatus)
+  return runPlanDocumentViaSkill(webContents, settings.activeSessionId || 'default', contextMessages, input, onStatus)
 }
 
 export { lastUserMessageFromContext }

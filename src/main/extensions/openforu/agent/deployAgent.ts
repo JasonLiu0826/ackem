@@ -1,6 +1,6 @@
 import type { PlanSession } from '../../../../shared/planSession'
 import { resolvePlanArtifactKind } from '../../../../shared/planArtifact'
-import type { OpenForULoader } from '../loader'
+import type { OpenForUSource } from '../loader'
 import type { DeployAgentResult } from './types'
 import type { ArtifactBundle } from './bundleTypes'
 import { generateDeterministicBundleForKind } from './strategies/deterministic'
@@ -30,7 +30,7 @@ export type DeploySessionStore = {
  */
 export async function executeDeployFromBundle(
   session: PlanSession,
-  loader: OpenForULoader,
+  loader: OpenForUSource,
   bundle: ArtifactBundle,
   store: DeploySessionStore,
   hooks?: DeploySessionHooks
@@ -140,7 +140,7 @@ export async function executeDeployFromBundle(
 /** 旧路径：无 Agent Core 时仍直接 deterministic 生成并部署 */
 export async function executeDeployPlan(
   session: PlanSession,
-  loader: OpenForULoader,
+  loader: OpenForUSource,
   store: DeploySessionStore,
   hooks?: DeploySessionHooks
 ): Promise<DeployAgentResult> {

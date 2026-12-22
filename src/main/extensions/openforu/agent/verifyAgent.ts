@@ -119,7 +119,7 @@ export function resolveSmokeVerifyPlan(
   extensionId: string,
   coordinator: ExtensionsCoordinator
 ): SmokeVerifyPlan {
-  const catalogEntry = coordinator.getDispatchCatalog(session.id).find((e) => e.id === extensionId)
+  const catalogEntry = coordinator.bindings.currentCatalog(session.id).find((e) => e.id === extensionId)
   const candidates = collectSmokeKeywordCandidates(session, catalogEntry)
   const keyword = pickSmokeKeywordFromCandidates(candidates)
 
@@ -208,7 +208,7 @@ async function verifySurfaceDeployedExtension(
             extensionId,
             smokeMessage || `${extensionId} 测试`,
             session.id,
-            minimalProbeSnapshot()
+            { ...minimalProbeSnapshot(), sessionId: session.id }
           )
           injectionPreview = exec.contextInjection?.trim()?.slice(0, 240)
         }
@@ -300,7 +300,7 @@ export async function verifyDeployedExtension(
         extensionId,
         smokeMessage,
         session.id,
-        minimalProbeSnapshot()
+        { ...minimalProbeSnapshot(), sessionId: session.id }
       ),
       new Promise<never>((_, reject) =>
         setTimeout(

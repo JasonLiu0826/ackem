@@ -14,7 +14,7 @@ import type { SkillInstance } from '../../extensions/skills/types'
 import type { PluginInstance } from '../../extensions/plugins/types'
 
 /**
- * 旧 SkillRegistry / PluginRegistry → 统一能力卡片的适配层。
+ * 安装记录 → 统一能力卡片的适配层。
  *
  * 过渡期规则：
  * - 只读旧注册表，不改变旧行为
@@ -112,7 +112,8 @@ function sourceOf(id: string): 'builtin' | 'work' | 'community' {
 
 function safeId(id: string, version: string): string {
   if (parseCapabilityId(id)) return id
-  return buildCapabilityId('builtin', slugOf(id), version)
+  const source = id.startsWith('u/') ? 'work' : id.startsWith('community/') ? 'community' : 'builtin'
+  return buildCapabilityId(source, slugOf(id), version)
 }
 
 function mapPermissions(raw: readonly string[]): CapabilityPermission[] {
@@ -229,9 +230,11 @@ export function adaptLegacySkill(instance: SkillInstance): CapabilityView {
     invocation: manifest.functionDef
       ? { primary: 'model', fallback: 'router', allowRepeatPerTurn: false, toolName: manifest.functionDef.name }
       : { primary: 'router', allowRepeatPerTurn: false },
-    runtime: { type: 'inprocess', engine: 'ackem', legacyId: manifest.id },
+    runtime: sourceOf(id) === 'builtin'
+      ? { type: 'inprocess', engine: 'ackem', legacyId: manifest.id }
+      : { type: 'sandbox', engine: 'ackem', legacyId: manifest.id, entry: manifest.id },
     version,
-    authoring: { by: 'builtin', createdAt: instance.installedAt },
+    authoring: { by: sourceOf(id) === 'builtin' ? 'builtin' : 'work', createdAt: instance.installedAt },
     ui: { group: domainFor(id, manifest.name) }
   }
 
@@ -271,9 +274,11 @@ export function adaptLegacyPlugin(instance: PluginInstance): CapabilityView {
     risk: 'normal',
     exposeToModel: false,
     invocation: { primary: 'router', allowRepeatPerTurn: false },
-    runtime: { type: 'inprocess', engine: 'ackem', legacyId: manifest.id },
+    runtime: sourceOf(id) === 'builtin'
+      ? { type: 'inprocess', engine: 'ackem', legacyId: manifest.id }
+      : { type: 'sandbox', engine: 'ackem', legacyId: manifest.id, entry: manifest.id },
     version,
-    authoring: { by: 'builtin', createdAt: instance.installedAt },
+    authoring: { by: sourceOf(id) === 'builtin' ? 'builtin' : 'work', createdAt: instance.installedAt },
     ui: { group: domainFor(id, manifest.name) }
   }
 

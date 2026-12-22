@@ -32,7 +32,7 @@ import {
   syncSessionDesignSpec
 } from '../../../shared/planDesignSpec'
 import { buildPlanSessionGrounding } from '../../../shared/planSessionGrounding'
-import type { OpenForULoader } from './loader'
+import type { OpenForUSource } from './loader'
 import { loadSettings } from '../../settings'
 import { isOpenForUAgentCoreEnabled } from '../../../shared/openforuConfig'
 import { executeDeployPlan } from './agent/deployAgent'
@@ -363,7 +363,7 @@ export class OpenForUCoordinator {
 
   async redeployPlan(
     sessionId: string,
-    loader: OpenForULoader,
+    loader: OpenForUSource,
     userText?: string
   ): Promise<{ session: PlanSession; uskillId: string; notifyText: string }> {
     const session = this.loadSession(sessionId)
@@ -384,7 +384,7 @@ export class OpenForUCoordinator {
 
   async deployPlan(
     sessionId: string,
-    loader: OpenForULoader
+    loader: OpenForUSource
   ): Promise<{ session: PlanSession; uskillId: string; notifyText: string }> {
     const session = this.loadSession(sessionId)
     if (!session) throw new Error('Plan 会话不存在')

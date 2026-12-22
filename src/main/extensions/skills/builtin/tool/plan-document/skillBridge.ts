@@ -1,8 +1,8 @@
 // [plan-document/skillBridge] — 规则层 / chat 调用计划书 Skill 并呈现纸面卡
 
 import type { WebContents } from 'electron'
-import type { AppSettings } from '../../../../../settings'
-import { getExtensionsCoordinator } from '../../../../runtime'
+import { randomUUID } from 'node:crypto'
+import { getCapabilityInvoker, getCapabilityRegistry } from '../../../../../capabilities/runtime'
 import { skillToolActivityLabel } from '../../../../../chatStatusLabels'
 import {
   toPlanCardPayload,
@@ -13,7 +13,7 @@ import { PLAN_DOCUMENT_MANIFEST } from './manifest'
 
 export async function runPlanDocumentViaSkill(
   webContents: WebContents,
-  _settings: AppSettings,
+  sessionId: string,
   contextMessages: Array<{ role: string; content: unknown }>,
   input: PlanAnswerInput,
   onStatus?: (text: string) => void
@@ -22,27 +22,18 @@ export async function runPlanDocumentViaSkill(
   onStatus?.(label)
   webContents.send('chat:status', label)
 
-  const coordinator = getExtensionsCoordinator()
-  const invocation = coordinator?.skills.createInvocation(
-    PLAN_DOCUMENT_MANIFEST.id,
-    'keyword',
-    'plan_document_intent',
-    {
-      topic: input.topic,
-      userQuestion: input.userQuestion,
-      contextMessages
-    },
-    input.userQuestion
-  )
-
-  if (!invocation) {
-    throw new Error('计划书 Skill 不可用（扩展未就绪）')
-  }
-
-  const result = await coordinator!.skills.execute(invocation)
-  if (!result.ok) {
-    throw new Error(result.error ?? '计划书生成失败')
-  }
+  const invoker = getCapabilityInvoker()
+  const view = getCapabilityRegistry()?.resolve(PLAN_DOCUMENT_MANIFEST.id)
+  if (!invoker || !view) throw new Error('计划书能力未就绪或已禁用')
+  const turnId = 'plan:' + randomUUID()
+  const result = await invoker.invoke({
+    capabilityId: view.descriptor.id,
+    trigger: { type: 'event', detail: 'plan_document_intent' },
+    turnId, sessionId,
+    input: { topic: input.topic, userQuestion: input.userQuestion, contextMessages },
+    userMessage: input.userQuestion
+  }).finally(() => invoker.finishTurn(turnId))
+  if (!result.ok) throw new Error(result.errorMessage ?? '计划书生成失败')
 
   const data = result.data as PlanAnswerOutput & { topic?: string }
   const topic = data.topic ?? input.topic
@@ -56,5 +47,5 @@ export async function runPlanDocumentViaSkill(
     })
   )
 
-  return data.companionReply || result.output
+  return data.companionReply || result.output || ''
 }

@@ -1,3 +1,4 @@
+import { buildEngineSnapshot } from '../extensions/snapshot'
 import { randomUUID } from 'node:crypto'
 import { guardReplyText } from '../channel/outputGuard'
 import { join } from 'node:path'
@@ -300,7 +301,7 @@ async function runCompanionTurnInner(
           trigger: { type: 'event', detail: 'channel:weather' },
           input: {},
           executor: async () => {
-            const block = await preExecuteWeatherQuery(extCoordinator, userText)
+            const block = await preExecuteWeatherQuery(extCoordinator, userText, buildEngineSnapshot(pre.newState, { ...settings, activeSessionId: sessionId }))
             if (!block) throw new Error('no weather result')
             return { output: block.summary }
           }
@@ -327,7 +328,7 @@ async function runCompanionTurnInner(
             userMessage: userText,
             input: {},
             executor: async () => {
-              const block = await preExecuteWebSearch(extCoordinator, userText, recentMessages)
+              const block = await preExecuteWebSearch(extCoordinator, userText, buildEngineSnapshot(pre.newState, { ...settings, activeSessionId: sessionId }), recentMessages)
               if (!block) throw new Error('no web result')
               return { output: block }
             }

@@ -22,7 +22,7 @@ interface PendingApproval {
   expiresAt: number
   approved: boolean
   bindingFingerprint: string
-  resolved?: { view: CapabilityView; executor: CapabilityExecutor }
+  resolved?: { view: CapabilityView; executor: CapabilityExecutor; extensionId: string }
 }
 
 export interface CapabilityInvokerOptions {
@@ -193,6 +193,7 @@ export class CapabilityInvoker {
     }
     return this.invokeInternal(request, false, undefined, false, {
       view: lookup.view,
+      extensionId: input.extensionId,
       executor: input.executor
     })
   }
@@ -272,7 +273,7 @@ export class CapabilityInvoker {
     preapproved: boolean,
     approvalId?: string,
     allowClosedTurn = false,
-    resolved?: { view: CapabilityView; executor: CapabilityExecutor }
+    resolved?: { view: CapabilityView; executor: CapabilityExecutor; extensionId: string }
   ): Promise<CapabilityInvokeResult> {
     const startedAt = Date.now()
     const auditId = randomUUID()
@@ -313,7 +314,11 @@ export class CapabilityInvoker {
     }
 
     // P1：输入 schema 与触发权威校验（fail-closed）
-    const schemaError = validateInput(view.descriptor.input, effectiveInput)
+    // Internal memory events carry an operation rather than a public remember/recall action.
+    const memoryEvent = resolved && resolved.extensionId === request.operation && view.descriptor.id === 'builtin/memory@1.0.0' &&
+      request.trigger.type === 'event' && request.operation &&
+      view.descriptor.runtime?.legacyIds?.includes(request.operation)
+    const schemaError = validateInput(memoryEvent ? { type: 'object' } : view.descriptor.input, effectiveInput)
     if (schemaError) return this.fail(effectiveRequest, 'invalid_input', schemaError, startedAt, auditId)
     const triggerError = checkTriggerAllowed(view, request.trigger.type)
     if (triggerError) return this.fail(effectiveRequest, 'trigger_not_allowed', triggerError, startedAt, auditId)
@@ -553,7 +558,7 @@ export class CapabilityInvoker {
     operationHash: string,
     startedAt: number,
     auditId: string,
-    resolved?: { view: CapabilityView; executor: CapabilityExecutor }
+    resolved?: { view: CapabilityView; executor: CapabilityExecutor; extensionId: string }
   ): CapabilityInvokeResult {
     const approvalId = randomUUID()
     const expiresAt = this.now().getTime() + APPROVAL_TTL_MS

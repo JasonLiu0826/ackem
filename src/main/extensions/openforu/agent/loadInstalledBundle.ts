@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import type { OpenForULoader } from '../loader'
+import type { OpenForUSource } from '../loader'
 import type { UpluginMeta } from '../loader'
 import type { ArtifactBundle, UpluginArtifactBundle, UskillArtifactBundle } from './bundleTypes'
 
@@ -23,7 +23,7 @@ function readDirFiles(dir: string): Record<string, string> {
 
 /** JE-2a：从已安装扩展读盘重建 ArtifactBundle */
 export function loadInstalledBundle(
-  loader: OpenForULoader,
+  loader: OpenForUSource,
   extensionId: string
 ): ArtifactBundle | null {
   const uskill = loader.getUskil(extensionId)

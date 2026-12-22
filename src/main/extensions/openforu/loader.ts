@@ -3,14 +3,14 @@
 // 职责：
 //   1. 扫描 data/openforu/uskills/ 和 data/openforu/uplugins/ 目录
 //   2. 解析 manifest.json，校验格式
-//   3. 将 uskills 注册到 SkillRegistry，uplugins 注册到 PluginRegistry
+//   3. 将 uskills 注册到 SkillInstallations，uplugins 注册到 PluginInstallations
 //   4. uplugin 受限权限集（默认低于官方 Plugin）
 //   5. 提供启用/禁用/卸载接口
 //
 // 架构：
-//   ExtensionsCoordinator.boot() → OpenForULoader.boot()
-//     → scanUskills() → SkillRegistry.register()
-//     → scanUplugins() → PluginRegistry.registerBuiltin()
+//   ExtensionsCoordinator.boot() → OpenForUSource.boot()
+//     → scanUskills() → SkillInstallations.register()
+//     → scanUplugins() → PluginInstallations.registerBuiltin()
 //
 // 安全：
 //   - uplugin 默认权限限制为 readonly + engine_read，其他权限需用户逐项审批
@@ -20,9 +20,9 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ExtensionOpResult } from '../protocols'
-import type { SkillRegistry } from '../skills/registry'
+import type { SkillInstallations } from '../skills/installations'
 import type { SkillManifest, SkillHandler, SkillInvocation, SkillResult } from '../skills/types'
-import type { PluginRegistry } from '../plugins/registry'
+import type { PluginInstallations } from '../plugins/installations'
 import type { PluginManifest, PluginPermission } from '../plugins/types'
 import { validateDispatchConfig } from '../dispatch/validateDispatchConfig'
 import {
@@ -102,12 +102,12 @@ export interface UpluginInstance {
 // OpenForU 加载器
 // ═══════════════════════════════════════════════════════════════
 
-export class OpenForULoader {
+export class OpenForUSource {
   private dataRoot: string
   private uskillsDir: string
   private upluginsDir: string
-  private skillRegistry: SkillRegistry
-  private pluginRegistry: PluginRegistry
+  private skillInstallations: SkillInstallations
+  private pluginInstallations: PluginInstallations
   private sandboxHost: UpluginSandboxHost
 
   private uskills = new Map<string, UskilInstance>()
@@ -141,16 +141,17 @@ export class OpenForULoader {
 
   constructor(
     dataRoot: string,
-    skillRegistry: SkillRegistry,
-    pluginRegistry: PluginRegistry,
-    sandboxDeps: SandboxHostDeps = {}
+    skillInstallations: SkillInstallations,
+    pluginInstallations: PluginInstallations,
+    sandboxDeps: SandboxHostDeps = {},
+    private readonly publish?: (id: string) => boolean
   ) {
     this.dataRoot = dataRoot
     const openforuDir = join(dataRoot, 'openforu')
     this.uskillsDir = join(openforuDir, 'uskills')
     this.upluginsDir = join(openforuDir, 'uplugins')
-    this.skillRegistry = skillRegistry
-    this.pluginRegistry = pluginRegistry
+    this.skillInstallations = skillInstallations
+    this.pluginInstallations = pluginInstallations
     this.sandboxHost = new UpluginSandboxHost(dataRoot, sandboxDeps)
 
     mkdirSync(this.uskillsDir, { recursive: true })
@@ -214,7 +215,7 @@ export class OpenForULoader {
 
         // 注册为 SkillHandler（uskill 通过配置驱动，无需编译代码）
         const handler = this.createUskilHandler(instance)
-        const regResult = await this.skillRegistry.register(handler)
+        const regResult = await this.skillInstallations.register(handler)
         if (!regResult.ok) {
           instance.status = 'error'
           instance.lastError = regResult.error
@@ -235,7 +236,7 @@ export class OpenForULoader {
   /** 同步 registry 激活状态；带合法 dispatch 的新 uskill 自动激活以进入调度 catalog */
   private async syncUskillActivation(instance: UskilInstance): Promise<void> {
     const { manifest } = instance
-    const reg = this.skillRegistry.get(manifest.id)
+    const reg = this.skillInstallations.get(manifest.id)
     if (reg?.status === 'active') {
       instance.status = 'active'
       return
@@ -254,13 +255,13 @@ export class OpenForULoader {
     if (!manifest.dispatch) return
     if (validateDispatchConfig(manifest.dispatch).length > 0) return
 
-    const actResult = await this.skillRegistry.activate(manifest.id)
+    const actResult = await this.skillInstallations.activate(manifest.id)
     if (actResult.ok) instance.status = 'active'
   }
 
-  private syncUpluginRegistryStatus(id: string): void {
+  private syncUpluginInstallationsStatus(id: string): void {
     const instance = this.uplugins.get(id)
-    const reg = this.pluginRegistry.get(id)
+    const reg = this.pluginInstallations.get(id)
     if (!instance || !reg) return
     if (reg.status === 'active' || reg.status === 'disabled' || reg.status === 'error') {
       instance.status = reg.status
@@ -271,7 +272,7 @@ export class OpenForULoader {
   /** 同步 registry 激活状态；带合法 dispatch 的新 uplugin 自动激活 */
   private async syncUpluginActivation(instance: UpluginInstance): Promise<void> {
     const { manifest } = instance
-    const reg = this.pluginRegistry.get(manifest.id)
+    const reg = this.pluginInstallations.get(manifest.id)
     if (reg?.status === 'active') {
       instance.status = 'active'
       return
@@ -295,7 +296,7 @@ export class OpenForULoader {
     if (this.hasPendingPermissions(instance)) return
     if (!instance.meta?.injectTemplate?.trim()) return
 
-    const actResult = await this.pluginRegistry.activate(manifest.id)
+    const actResult = await this.pluginInstallations.activate(manifest.id)
     if (actResult.ok) instance.status = 'active'
   }
 
@@ -382,7 +383,7 @@ export class OpenForULoader {
 
   /** 若 live 目录丢失但 revisions 有快照，从最新 revision 恢复（仅 registry 仍登记该扩展时） */
   private isUpluginSlugInRegistry(slug: string): boolean {
-    for (const p of this.pluginRegistry.listInstalled()) {
+    for (const p of this.pluginInstallations.listInstalled()) {
       if (!p.manifest.id.startsWith('u/')) continue
       const regSlug = p.manifest.id.replace(/^u\//, '').replace(/@.*$/, '')
       if (regSlug === slug) return true
@@ -474,7 +475,7 @@ export class OpenForULoader {
           continue
         }
 
-        const regResult = await this.pluginRegistry.registerBuiltin(
+        const regResult = await this.pluginInstallations.registerBuiltin(
           manifest,
           hookResolution.hooks,
           effectiveGranted
@@ -588,10 +589,10 @@ export class OpenForULoader {
     if (!instance) return { ok: false, error: `uskill '${id}' 未安装` }
 
     const handler = this.createUskilHandler(instance)
-    const regResult = await this.skillRegistry.register(handler)
+    const regResult = await this.skillInstallations.register(handler)
     if (!regResult.ok) return regResult
 
-    const actResult = await this.skillRegistry.activate(id)
+    const actResult = await this.skillInstallations.activate(id)
     if (!actResult.ok) return actResult
 
     instance.status = 'active'
@@ -603,7 +604,7 @@ export class OpenForULoader {
     const instance = this.uskills.get(id)
     if (!instance) return { ok: false, error: `uskill '${id}' 未安装` }
 
-    const result = await this.skillRegistry.deactivate(id)
+    const result = await this.skillInstallations.deactivate(id)
     if (result.ok) instance.status = 'disabled'
     return result
   }
@@ -617,7 +618,7 @@ export class OpenForULoader {
     const slug = id.replace(/^u\//, '').replace(/@.*$/, '')
     const dirPath = instance?.dirPath ?? join(this.uskillsDir, slug)
 
-    await this.skillRegistry.unregister(id)
+    await this.skillInstallations.unregister(id)
     try {
       const { rmSync } = await import('node:fs')
       rmSync(dirPath, { recursive: true, force: true })
@@ -668,7 +669,7 @@ export class OpenForULoader {
       return { ok: false, error: hookResolution.error }
     }
 
-    const reg = this.pluginRegistry.get(id)
+    const reg = this.pluginInstallations.get(id)
     if (reg) {
       reg.hooks = hookResolution.hooks
       reg.manifest = manifest
@@ -677,7 +678,7 @@ export class OpenForULoader {
         reg.lastError = undefined
       }
     } else {
-      const regResult = await this.pluginRegistry.registerBuiltin(
+      const regResult = await this.pluginInstallations.registerBuiltin(
         manifest,
         hookResolution.hooks,
         effectiveGranted
@@ -708,7 +709,7 @@ export class OpenForULoader {
       return { ok: false, error: formatPermissionDeniedError(pending) }
     }
 
-    const result = await this.pluginRegistry.activate(id)
+    const result = await this.pluginInstallations.activate(id)
     if (result.ok) instance.status = 'active'
     return result
   }
@@ -718,7 +719,7 @@ export class OpenForULoader {
     const instance = this.uplugins.get(id)
     if (!instance) return { ok: false, error: `uplugin '${id}' 未安装` }
 
-    const result = await this.pluginRegistry.deactivate(id)
+    const result = await this.pluginInstallations.deactivate(id)
     if (result.ok) instance.status = 'disabled'
     return result
   }
@@ -733,7 +734,7 @@ export class OpenForULoader {
     const dirPath = instance?.dirPath ?? join(this.upluginsDir, slug)
 
     this.sandboxHost.terminate(id)
-    await this.pluginRegistry.forgetRegistryEntry(id)
+    await this.pluginInstallations.forgetRegistryEntry(id)
     try {
       const { rmSync } = await import('node:fs')
       rmSync(dirPath, { recursive: true, force: true })
@@ -800,7 +801,7 @@ export class OpenForULoader {
 
     const existing = this.uskills.get(manifest.id)
     if (existing) {
-      await this.skillRegistry.unregister(manifest.id)
+      await this.skillInstallations.unregister(manifest.id)
       this.uskills.delete(manifest.id)
     }
 
@@ -813,7 +814,7 @@ export class OpenForULoader {
     }
 
     const handler = this.createUskilHandler(instance)
-    const regResult = await this.skillRegistry.register(handler)
+    const regResult = await this.skillInstallations.register(handler)
     if (!regResult.ok) {
       instance.status = 'error'
       instance.lastError = regResult.error
@@ -821,7 +822,7 @@ export class OpenForULoader {
       return { ok: false, error: regResult.error }
     }
 
-    const actResult = await this.skillRegistry.activate(manifest.id)
+    const actResult = await this.skillInstallations.activate(manifest.id)
     if (!actResult.ok) {
       instance.status = 'error'
       instance.lastError = actResult.error
@@ -831,6 +832,9 @@ export class OpenForULoader {
 
     instance.status = 'active'
     this.uskills.set(manifest.id, instance)
+    if (this.publish && !this.publish(manifest.id)) {
+      return { ok: false, error: '文件已安装，但能力卡片未发布。请检查版本或重启后重试。' }
+    }
     return { ok: true, id: manifest.id }
   }
 
@@ -945,10 +949,10 @@ export class OpenForULoader {
       this.sandboxHost.terminate(manifest.id)
     }
     if (existing?.status === 'active') {
-      await this.pluginRegistry.deactivate(manifest.id)
+      await this.pluginInstallations.deactivate(manifest.id)
     }
 
-    const regResult = await this.pluginRegistry.registerBuiltin(
+    const regResult = await this.pluginInstallations.registerBuiltin(
       manifest,
       hookResolution.hooks,
       effectiveGranted
@@ -977,7 +981,7 @@ export class OpenForULoader {
     }
     this.uplugins.set(manifest.id, instance)
 
-    const actResult = await this.pluginRegistry.activate(manifest.id)
+    const actResult = await this.pluginInstallations.activate(manifest.id)
     if (!actResult.ok) {
       instance.status = 'error'
       instance.lastError = actResult.error
@@ -987,6 +991,9 @@ export class OpenForULoader {
 
     instance.status = 'active'
     this.uplugins.set(manifest.id, instance)
+    if (this.publish && !this.publish(manifest.id)) {
+      return { ok: false, error: '文件已安装，但能力卡片未发布。请检查版本或重启后重试。' }
+    }
     return { ok: true, id: manifest.id }
   }
 }

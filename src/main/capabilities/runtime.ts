@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import type { SkillInvocation } from '../extensions/skills/types'
 import type { SkillInstance } from '../extensions/skills/types'
 import type { PluginInstance } from '../extensions/plugins/types'
 import { adaptLegacyExtensions } from './adapters/legacy'
@@ -52,7 +54,7 @@ export function setCapabilityInvoker(invoker: CapabilityInvoker | null): void {
 /**
  * 后台调度/旧执行路径的能力开关检查：
  * 若某旧能力被统一卡片覆盖（legacyId/legacyIds），以卡片状态为准；
- * 未被覆盖的能力默认允许（保持旧行为）。
+ * 未映射时禁止执行。
  */
 /** 后台/旧入口的统一执行门控：状态 + 权限 + 高风险放行。 */
 export function capabilityExecutionGate(
@@ -66,7 +68,7 @@ export function capabilityExecutionGate(
   }
   const result = registry.lookup(extensionId)
   if (result.kind === 'ambiguous') return { allowed: false, reason: 'capability_ambiguous' }
-  if (result.kind === 'missing') return { allowed: true }
+  if (result.kind === 'missing') return { allowed: false, reason: 'capability_unmapped' }
   const view = result.view
   if (view.state.status !== 'active') return { allowed: false, reason: 'capability_inactive' }
   const granted = new Set(view.state.grantedPermissions)
@@ -123,6 +125,25 @@ export function isCapabilityExecutionAllowed(extensionId: string): boolean {
   return capabilityExecutionGate(extensionId).allowed
 }
 
+/** Publish a new sandbox deployment without interrupting other sessions. */
+export function publishUserExtension(dataRoot: string, bindings: import('./bindings').CapabilityBindings,
+  skills: SkillInstance[], plugins: PluginInstance[]): boolean {
+  const registry = currentRegistry
+  const invoker = currentInvoker
+  const [view] = adaptLegacyExtensions(skills, plugins)
+  const id = view?.descriptor.runtime?.legacyId
+  if (!registry || !invoker || !id?.startsWith('u/') || !view || skills.length + plugins.length !== 1) return false
+  const migration = materializeLegacyCards(dataRoot, [view])
+  if (migration.errors.length || !migration.written) return false
+  const attached = registry.attachSource(view.descriptor)
+  if (!attached) return false
+  const descriptor = attached.descriptor
+  if (descriptor.kind !== 'service') {
+    invoker.registerExecutor(descriptor.id, bindings.executor(id, descriptor.kind === 'hook', registry))
+  }
+  return true
+}
+
 /**
  * 后台/旧技能执行的统一门控桥：
  * - 先按能力状态 fail-closed
@@ -130,26 +151,26 @@ export function isCapabilityExecutionAllowed(extensionId: string): boolean {
  * 后续旧 executor 迁移完成后，这里应替换为 Invoker。
  */
 export async function executeScheduledLegacySkill(
-  coordinator: { executeSkill: (invocation: any) => Promise<{ ok: boolean; output?: string; error?: string }> },
-  invocation: any,
+  coordinator: { executeSkill: (invocation: SkillInvocation) => Promise<{ ok: boolean; output?: string; error?: string }> },
+  invocation: SkillInvocation,
   dataRoot: string
 ): Promise<{ ok: boolean; output?: string; error?: string }> {
   const registry = currentRegistry
   if (!registry) return { ok: false, error: 'capability_registry_not_ready' }
   const gate = capabilityExecutionGate(invocation.skillId)
-  if (!gate.allowed) return { ok: false, error: gate.reason ?? 'capability_unavailable' }
+  if (!gate.allowed && gate.reason !== 'capability_unmapped') return { ok: false, error: gate.reason }
 
   const invoker = currentInvoker
   const lookup = registry.lookup(invocation.skillId)
   if (lookup.kind === 'found') {
     if (!invoker) return { ok: false, error: 'capability_invoker_not_ready' }
-    const turnId = `scheduler:${invocation.skillId}:${Date.now()}`
+    const turnId = `event:${invocation.skillId}:${randomUUID()}`
     try {
       const result = await invoker.invokeLegacy({
         extensionId: invocation.skillId,
         turnId,
-        sessionId: '__autonomous__',
-        trigger: { type: 'event', detail: 'scheduler' },
+        sessionId: invocation.trigger === 'engine_event' ? invocation.snapshot.sessionId : '__autonomous__',
+        trigger: { type: 'event', detail: invocation.triggerDetail ?? 'scheduler' },
         operation: String(invocation.skillId),
         input: isRecord(invocation.args) ? invocation.args : {},
         executor: async () => {
@@ -187,7 +208,8 @@ export async function invokeMappedLegacy(input: {
   if (!gate.allowed) return { ok: false, error: gate.reason ?? 'capability_unavailable' }
   const lookup = currentRegistry.lookup(input.extensionId)
   if (lookup.kind !== 'found') return { ok: false, error: 'capability_unmapped' }
-  const result = await currentInvoker.invokeLegacy({
+  const invoker = currentInvoker
+  const result = await invoker.invokeLegacy({
     extensionId: input.extensionId,
     turnId: input.turnId,
     sessionId: input.sessionId,
@@ -200,44 +222,14 @@ export async function invokeMappedLegacy(input: {
   return { ok: result.ok, output: result.output, error: result.errorMessage }
 }
 
-export interface LegacySkillExecutionInput {
-  skillId: string
-  toolName?: string
-  args: Record<string, unknown>
-  trigger: 'llm_function_call' | 'keyword'
-  userMessage?: string
-}
-
-export interface LegacySkillExecutionOutput {
-  ok: boolean
-  output?: string
-  data?: unknown
-  error?: string
-  durationMs: number
-}
-
-export type LegacySkillExecutor = (
-  input: LegacySkillExecutionInput
-) => Promise<LegacySkillExecutionOutput>
-
-export type LegacyPluginHookExecutor = (input: {
-  extensionId: string
-  userMessage: string
-}) => Promise<LegacySkillExecutionOutput>
-
-/**
- * 启动统一能力注册表 + Invoker：
- * - 读磁盘卡片 + 旧 Skill/Plugin 适配视图
- * - 为 tool/prompt/hook 能力注册过渡执行器（调用旧注册表；P5 迁移完成后删除）
- * - 所有执行走 Invoker，审计写入 data/capabilities/audit.jsonl
- */
-export async function bootCapabilityRegistry(input: {
+interface BootInput {
   dataRoot: string
   skills: SkillInstance[]
   plugins: PluginInstance[]
-  legacySkillExecutor?: LegacySkillExecutor
-  legacyPluginHookExecutor?: LegacyPluginHookExecutor
-}): Promise<{ registry: CapabilityRegistry; invoker: CapabilityInvoker }> {
+  bindings?: import('./bindings').CapabilityBindings
+}
+
+export async function bootCapabilityRegistry(input: BootInput): Promise<{ registry: CapabilityRegistry; invoker: CapabilityInvoker }> {
   currentBootStatus = 'booting'
   try {
     return await bootCapabilityRegistryInternal(input)
@@ -249,14 +241,8 @@ export async function bootCapabilityRegistry(input: {
   }
 }
 
-async function bootCapabilityRegistryInternal(input: {
-  dataRoot: string
-  skills: SkillInstance[]
-  plugins: PluginInstance[]
-  legacySkillExecutor?: LegacySkillExecutor
-  legacyPluginHookExecutor?: LegacyPluginHookExecutor
-}): Promise<{ registry: CapabilityRegistry; invoker: CapabilityInvoker }> {
-  const registry = new CapabilityRegistry(input.dataRoot)
+async function bootCapabilityRegistryInternal(input: BootInput): Promise<{ registry: CapabilityRegistry; invoker: CapabilityInvoker }> {
+  const registry = new CapabilityRegistry(input.dataRoot, undefined, input.bindings?.declareSchedules.bind(input.bindings))
   const builtinDescriptors = [...BUILTIN_CAPABILITY_DESCRIPTORS, ...LEGACY_COMPAT_CAPABILITY_DESCRIPTORS]
   const legacyViews = adaptLegacyExtensions(input.skills, input.plugins)
   const reminderTargets = builtinDescriptors
@@ -290,80 +276,60 @@ async function bootCapabilityRegistryInternal(input: {
     onAudit: (event) => appendCapabilityAudit(input.dataRoot, event)
   })
 
-  if (input.legacySkillExecutor) {
-    for (const view of registry.list()) {
-      if (view.descriptor.kind !== 'tool' && view.descriptor.kind !== 'prompt' && view.descriptor.kind !== 'hook') continue
-      if (view.descriptor.id === 'builtin/search@1.0.0') {
-        const searchExecutor: CapabilityExecutor = async ({ request }) => {
-          const result = await executeSearchCapability({
-            dataRoot: input.dataRoot,
-            args: isRecord(request.input) ? request.input : {},
-            userMessage: request.userMessage,
-            getConnection: () => resolveActiveChatConnection().catch(() => null),
-            store: getModelSearchProbeStore(input.dataRoot),
-            signal: request.signal
-          })
-          if (!result.ok) throw new Error(result.error ?? '搜索失败')
-          return { output: result.output, data: result.data, sources: result.sources }
-        }
-        invoker.registerExecutor(view.descriptor.id, searchExecutor)
-        invoker.registerCompatibleExecutor('builtin/search', searchExecutor)
-        continue
-      }
-      if (view.descriptor.id === 'builtin/schedule@1.0.0') {
-        // 统一日程服务：与旧 light-schedule skill 共用同一份 storage
-        const scheduleExecutor: CapabilityExecutor = async ({ request }) => {
-          const result = executeScheduleAction({
-            dataRoot: input.dataRoot,
-            args: isRecord(request.input) ? request.input : {},
-            userMessage: request.userMessage
-          })
-          if (!result.ok) throw new Error(result.error ?? '日程操作失败')
-          return { output: result.output, data: result.data }
-        }
-        invoker.registerExecutor(view.descriptor.id, scheduleExecutor)
-        invoker.registerCompatibleExecutor('builtin/schedule', scheduleExecutor)
-        continue
-      }
-      if (view.descriptor.id === 'builtin/memory@1.0.0') {
-        const memoryExecutor: CapabilityExecutor = async ({ request }) => {
-          const result = executeMemoryAction(
-            {
-              remember: (content) => rememberMemoryFact(input.dataRoot, content),
-              recall: (query, limit) => recallMemoryFacts(input.dataRoot, query, limit)
-            },
-            isRecord(request.input) ? request.input : {}
-          )
-          if (!result.ok) throw new Error(result.error ?? '记忆操作失败')
-          return { output: result.output, data: result.data }
-        }
-        invoker.registerExecutor(view.descriptor.id, memoryExecutor)
-        invoker.registerCompatibleExecutor('builtin/memory', memoryExecutor)
-        continue
-      }
-      if (view.descriptor.kind === 'hook') {
-        if (!input.legacyPluginHookExecutor) continue
-        invoker.registerExecutor(view.descriptor.id, async ({ request }) => {
-          const result = await input.legacyPluginHookExecutor!({
-            extensionId: view.descriptor.runtime?.legacyId ?? view.descriptor.id,
-            userMessage: request.userMessage ?? ''
-          })
-          if (!result.ok) throw new Error(result.error ?? '插件执行失败')
-          return { output: result.output, data: result.data }
-        })
-        continue
-      }
-      invoker.registerExecutor(view.descriptor.id, async ({ view: capability, request }) => {
-        const result = await input.legacySkillExecutor!({
-          skillId: capability.descriptor.runtime?.legacyId ?? capability.descriptor.id,
-          toolName: capability.descriptor.invocation.toolName,
+  for (const view of registry.list()) {
+    if (view.descriptor.kind !== 'tool' && view.descriptor.kind !== 'prompt' && view.descriptor.kind !== 'hook') continue
+    if (view.descriptor.id === 'builtin/search@1.0.0') {
+      const searchExecutor: CapabilityExecutor = async ({ request }) => {
+        const result = await executeSearchCapability({
+          dataRoot: input.dataRoot,
           args: isRecord(request.input) ? request.input : {},
-          trigger: request.trigger.type === 'tool_call' ? 'llm_function_call' : 'keyword',
+          userMessage: request.userMessage,
+          getConnection: () => resolveActiveChatConnection().catch(() => null),
+          store: getModelSearchProbeStore(input.dataRoot),
+          signal: request.signal
+        })
+        if (!result.ok) throw new Error(result.error ?? '搜索失败')
+        return { output: result.output, data: result.data, sources: result.sources }
+      }
+      invoker.registerExecutor(view.descriptor.id, searchExecutor)
+      invoker.registerCompatibleExecutor('builtin/search', searchExecutor)
+      continue
+    }
+    if (view.descriptor.id === 'builtin/schedule@1.0.0') {
+      // 统一日程服务：与旧 light-schedule skill 共用同一份 storage
+      const scheduleExecutor: CapabilityExecutor = async ({ request }) => {
+        const result = executeScheduleAction({
+          dataRoot: input.dataRoot,
+          args: isRecord(request.input) ? request.input : {},
           userMessage: request.userMessage
         })
-        if (!result.ok) throw new Error(result.error ?? '能力执行失败')
+        if (!result.ok) throw new Error(result.error ?? '日程操作失败')
         return { output: result.output, data: result.data }
-      })
+      }
+      invoker.registerExecutor(view.descriptor.id, scheduleExecutor)
+      invoker.registerCompatibleExecutor('builtin/schedule', scheduleExecutor)
+      continue
+    }
+    if (view.descriptor.id === 'builtin/memory@1.0.0') {
+      const memoryExecutor: CapabilityExecutor = async ({ request }) => {
+        const result = executeMemoryAction(
+          {
+            remember: (content) => rememberMemoryFact(input.dataRoot, content),
+            recall: (query, limit) => recallMemoryFacts(input.dataRoot, query, limit)
+          },
+          isRecord(request.input) ? request.input : {}
+        )
+        if (!result.ok) throw new Error(result.error ?? '记忆操作失败')
+        return { output: result.output, data: result.data }
+      }
+      invoker.registerExecutor(view.descriptor.id, memoryExecutor)
+      invoker.registerCompatibleExecutor('builtin/memory', memoryExecutor)
+      continue
+    }
+    if (input.bindings) {
+      const id = view.descriptor.runtime?.legacyId
+      if (id) invoker.registerExecutor(view.descriptor.id, input.bindings.executor(id, view.descriptor.kind === 'hook', registry))
+      continue
     }
   }
 

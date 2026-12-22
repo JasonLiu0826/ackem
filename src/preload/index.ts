@@ -494,16 +494,6 @@ contextBridge.exposeInMainWorld('ackem', {
         })
       }
     },
-    plugins: {
-      list: (type?: string) => ipcRenderer.invoke('ext:plugins:list', type),
-      activate: (id: string) => ipcRenderer.invoke('ext:plugins:activate', id),
-      deactivate: (id: string) => ipcRenderer.invoke('ext:plugins:deactivate', id),
-    },
-    skills: {
-      list: () => ipcRenderer.invoke('ext:skills:list'),
-      activate: (id: string) => ipcRenderer.invoke('ext:skills:activate', id),
-      deactivate: (id: string) => ipcRenderer.invoke('ext:skills:deactivate', id)
-    }
   },
   openforu: {
     workspaces: {
@@ -1081,6 +1071,7 @@ contextBridge.exposeInMainWorld('ackem', {
   qzoneInteractNow: () => ipcRenderer.invoke('qzone:interactNow'),
 
   capabilities: {
+    mcp: (name?: string) => ipcRenderer.invoke('capabilities:mcp', name),
     list: (): Promise<import('../shared/capabilities').CapabilityView[]> =>
       ipcRenderer.invoke('capabilities:list'),
     get: (id: string): Promise<import('../shared/capabilities').CapabilityView | null> =>

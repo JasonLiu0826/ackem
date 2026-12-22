@@ -4,7 +4,7 @@
 import type { AppSettings } from '../../../settings'
 import type { PlanSession } from '../../../../shared/planSession'
 import { syncSessionDesignSpec } from '../../../../shared/planDesignSpec'
-import type { OpenForULoader } from '../loader'
+import type { OpenForUSource } from '../loader'
 import type { AgentEventBus } from './eventBus'
 import { generateArtifactBundle } from './generateAgent'
 import { runValidateAndRepairWithLlm } from './repairLoop'
@@ -74,7 +74,7 @@ async function runSandboxProbe(
 async function runSmokeVerify(
   extensionId: string,
   session: PlanSession,
-  loader: OpenForULoader,
+  loader: OpenForUSource,
   bundleKind: 'uskill' | 'uplugin'
 ): Promise<{ ok: boolean; skipped: boolean; errors: string[] }> {
   const coordinator = getExtensionsCoordinator()
@@ -101,7 +101,7 @@ export async function runDeliveryConvergence(input: {
   sessionId: string
   settings: AppSettings
   strategy: GenerateStrategy
-  loader: OpenForULoader
+  loader: OpenForUSource
   run: AgentRunMeta
   eventBus: AgentEventBus
   signal: AbortSignal
