@@ -23,8 +23,10 @@ if (splashMount) {
 const rootEl = document.getElementById('root')
 if (!rootEl) {
   dismissBootSplash()
-  document.body.innerHTML =
-    '<p style="font-family:system-ui;padding:24px;color:var(--color-ink);background:var(--color-surface)">Missing #root in index.html</p>'
+  const message = document.createElement('p')
+  message.style.cssText = 'font-family:system-ui;padding:24px;color:var(--color-ink);background:var(--color-surface)'
+  message.textContent = 'Missing #root in index.html'
+  document.body.replaceChildren(message)
 } else {
   ReactDOM.createRoot(rootEl).render(
     <React.StrictMode>
